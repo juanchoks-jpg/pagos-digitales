@@ -21,7 +21,7 @@ window.Efectos = (() => {
   }
 
   /* ---------- Chispas: explosión de partículas doradas ---------- */
-  const COLORES = ['#FFD98A', '#F4B860', '#E39A4F', '#FF7A3D', '#FFF1C9'];
+  const COLORES = (window.APP_CONFIG && window.APP_CONFIG.chispas) || ['#FFD98A', '#F4B860', '#E39A4F', '#FF7A3D', '#FFF1C9'];
   function chispas(x, y, n) {
     if (quieto) return;
     const capa = document.getElementById('chispas'); if (!capa) return;

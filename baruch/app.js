@@ -71,7 +71,7 @@
 
   /* ---------- MODO DEMO ---------- */
   const demo = (() => {
-    const nombres = ['Camila Rojas', 'Domicilio · Barrio Centro', 'Jhon Barrios', 'Mesa 4', 'Andrés Poloche', 'Yolanda Tique', 'Domicilio · Las Brisas', 'Pedro Lozano', 'Mesa 7'];
+    const nombres = ['Camila Rojas', 'Jhon Barrios', 'Andrés Poloche', 'Yolanda Tique', 'Pedro Lozano', 'Luz Marina Ortiz', 'Diana Cumaco', 'Carlos Yara', 'María Fernanda Díaz'];
     const montos = [14000, 18500, 22000, 27000, 32500, 38000, 45000, 56000, 72000, 12000];
     const pick = a => a[Math.floor(Math.random() * a.length)];
     const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
@@ -161,10 +161,15 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && estado.token) cargar(false); });
 
-  async function cargar(refrescar) {
-    const b = $('#btnRefrescar'); if (refrescar) b.classList.add('girando');
+  // manual = el usuario tocó ↻ (muestra el giro). Siempre se le pide al servidor revisar el correo:
+  // el servidor limita esas revisiones a una cada 20 s.
+  let cargando = false;
+  async function cargar(manual) {
+    if (cargando && !manual) return;
+    cargando = true;
+    const b = $('#btnRefrescar'); if (manual) b.classList.add('girando');
     try {
-      const data = await api('jornada', { refrescar: !!refrescar });
+      const data = await api('jornada', { refrescar: true });
       detectarNuevos(data);
       estado.data = data;
       pintarResumen();
@@ -174,6 +179,7 @@
       if (err.message === 'Clave incorrecta') { guardar('token', null); return mostrarLogin(); }
       ponerEstado('error');
     } finally {
+      cargando = false;
       b.classList.remove('girando');
     }
   }

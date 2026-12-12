@@ -1,0 +1,456 @@
+/* =========================================================
+   Control de pagos QR + Nequi — interfaz
+   ========================================================= */
+(() => {
+  const CFG = window.APP_CONFIG || {};
+  const DEMO = !CFG.API_URL;
+  const KEY = 'pagos_' + (CFG.marca || 'app');
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+
+  const estado = {
+    token: leer('token'),
+    sonido: leer('sonido') !== 'no',
+    data: null,
+    vista: 'pagos',
+    filtro: 'Todos',
+    conocidos: null,      // ids ya vistos (para detectar pagos nuevos)
+    timer: null,
+  };
+
+  /* ---------- utilidades ---------- */
+  function leer(k) { try { return localStorage.getItem(KEY + '_' + k); } catch (e) { return null; } }
+  function guardar(k, v) { try { v == null ? localStorage.removeItem(KEY + '_' + k) : localStorage.setItem(KEY + '_' + k, v); } catch (e) {} }
+
+  const cop = n => '$' + Math.round(n || 0).toLocaleString('es-CO');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p);
+  const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+  // "2026-12-08 14:35:10" → Date local
+  function fecha(s) {
+    const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : new Date(s);
+  }
+  function hora(d) {
+    let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+    const ap = h >= 12 ? 'p. m.' : 'a. m.';
+    h = h % 12 || 12;
+    return `${h}:${m} ${ap}`;
+  }
+  function diaLargo(d) {
+    const hoy = new Date(); const ayer = new Date(); ayer.setDate(hoy.getDate() - 1);
+    const mismo = (a, b) => a.toDateString() === b.toDateString();
+    if (mismo(d, hoy)) return 'Hoy';
+    if (mismo(d, ayer)) return 'Ayer';
+    const dn = DIAS[d.getDay()]; return `${dn[0].toUpperCase() + dn.slice(1)} ${d.getDate()} ${MESES[d.getMonth()]}`;
+  }
+
+  const ICONOS = {
+    QR: '<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z"/></svg>',
+    Nequi: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
+    borrar: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    campana: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>',
+    silencio: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H8M10 20a2 2 0 0 0 4 0M4 4l16 16"/></svg>',
+  };
+  const ORIGEN = { correo: 'Correo', sms: 'SMS', manual: 'Manual' };
+
+  /* ---------- API ---------- */
+  async function api(accion, datos = {}) {
+    if (DEMO) return demoApi(accion, datos);
+    const res = await fetch(CFG.API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ token: estado.token, accion, ...datos }), // text/plain: sin preflight CORS
+    });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Error del servidor');
+    return j.data;
+  }
+
+  /* ---------- MODO DEMO ---------- */
+  const demo = (() => {
+    const nombres = ['Camila Rojas', 'Jhon Barrios', 'Andrés Poloche', 'Yolanda Tique', 'Pedro Lozano', 'Luz Marina Ortiz', 'Diana Cumaco', 'Carlos Yara', 'María Fernanda Díaz'];
+    const montos = [24000, 32000, 38000, 45000, 52000, 58000, 64000, 72000, 28000, 19000];
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
+    let n = 0;
+    const nuevo = (minAtras, medio) => {
+      const d = new Date(Date.now() - minAtras * 60000);
+      medio = medio || (Math.random() < .55 ? 'QR' : 'Nequi');
+      return { id: 'demo-' + (n++), fecha: fmt(d), medio, monto: pick(montos), detalle: pick(nombres), origen: medio === 'QR' ? 'correo' : (Math.random() < .7 ? 'sms' : 'manual') };
+    };
+    const pagos = [nuevo(185), nuevo(162), nuevo(138), nuevo(117), nuevo(96), nuevo(71), nuevo(48), nuevo(24), nuevo(7)];
+    const hist = [];
+    for (let i = 1; i <= 12; i++) {
+      const d = new Date(); d.setDate(d.getDate() - i); d.setHours(18, 40);
+      const qr = 300000 + Math.round(Math.random() * 900) * 1000, nq = 150000 + Math.round(Math.random() * 600) * 1000;
+      hist.push({ id: 'C-' + i, desde: fmt(new Date(d.getTime() - 10 * 3600000)), hasta: fmt(d), qr, nequi: nq, total: qr + nq, cantidad: 12 + Math.floor(Math.random() * 20), cerrado: fmt(d) });
+    }
+    let ultimoNuevo = Date.now();
+    return { pagos, hist, nuevo, fmt, get ultimoNuevo() { return ultimoNuevo; }, set ultimoNuevo(v) { ultimoNuevo = v; } };
+  })();
+
+  function demoResumen() {
+    const totales = { QR: 0, Nequi: 0 }, cantidades = { QR: 0, Nequi: 0 };
+    demo.pagos.forEach(p => { totales[p.medio] += p.monto; cantidades[p.medio]++; });
+    const pagos = [...demo.pagos].sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    return { pagos, totales, cantidades, total: totales.QR + totales.Nequi, cantidad: pagos.length };
+  }
+  async function demoApi(accion, d) {
+    await new Promise(r => setTimeout(r, 250));
+    switch (accion) {
+      case 'ping': return true;
+      case 'jornada':
+        if (Date.now() - demo.ultimoNuevo > 14000) { demo.pagos.push(demo.nuevo(0)); demo.ultimoNuevo = Date.now(); }
+        return demoResumen();
+      case 'agregar':
+        demo.pagos.push({ id: 'demo-m' + Date.now(), fecha: demo.fmt(new Date()), medio: d.medio, monto: +d.monto, detalle: d.detalle || 'Registro manual', origen: 'manual' });
+        return demoResumen();
+      case 'eliminar':
+        demo.pagos.splice(demo.pagos.findIndex(p => p.id === d.id), 1);
+        return demoResumen();
+      case 'cerrar': {
+        const r = demoResumen();
+        if (!r.cantidad) throw new Error('No hay pagos para cerrar');
+        const f = r.pagos.map(p => p.fecha).sort();
+        const c = { id: 'C-demo', desde: f[0], hasta: f[f.length - 1], qr: r.totales.QR, nequi: r.totales.Nequi, total: r.total, cantidad: r.cantidad, cantidades: r.cantidades, cerrado: demo.fmt(new Date()) };
+        demo.hist.unshift(c); demo.pagos.length = 0;
+        return c;
+      }
+      case 'historial': return demo.hist;
+    }
+  }
+
+  /* ---------- LOGIN ---------- */
+  function mostrarLogin() {
+    $('#app').hidden = true;
+    $('#login').hidden = false;
+    setTimeout(() => $('#clave').focus(), 50);
+  }
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#btnEntrar');
+    btn.disabled = true; btn.textContent = 'Verificando…'; $('#loginError').textContent = '';
+    estado.token = $('#clave').value.trim();
+    try {
+      await api('ping');
+      guardar('token', estado.token);
+      iniciarApp();
+    } catch (err) {
+      $('#loginError').textContent = err.message === 'Clave incorrecta' ? 'Clave incorrecta' : 'No se pudo conectar. Revisa el internet.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Entrar';
+    }
+  });
+  $('#btnSalir').addEventListener('click', async () => {
+    if (!(await confirmar('¿Cerrar sesión en este dispositivo?', 'Cerrar sesión'))) return;
+    guardar('token', null); estado.token = null; clearInterval(estado.timer); mostrarLogin();
+  });
+
+  /* ---------- APP ---------- */
+  function iniciarApp() {
+    $('#login').hidden = true;
+    $('#app').hidden = false;
+    $('#demoBanner').hidden = !DEMO;
+    pintarSonido();
+    cargar(true);
+    clearInterval(estado.timer);
+    estado.timer = setInterval(() => { if (!document.hidden) cargar(false); }, (CFG.refrescoSeg || 30) * 1000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && estado.token) cargar(false); });
+
+  // manual = el usuario tocó ↻ (muestra el giro). Siempre se le pide al servidor revisar el correo:
+  // el servidor limita esas revisiones a una cada 20 s.
+  let cargando = false;
+  async function cargar(manual) {
+    if (cargando && !manual) return;
+    cargando = true;
+    const b = $('#btnRefrescar'); if (manual) b.classList.add('girando');
+    try {
+      const data = await api('jornada', { refrescar: true });
+      detectarNuevos(data);
+      estado.data = data;
+      pintarResumen();
+      if (estado.vista === 'pagos') pintarPagos();
+      ponerEstado('vivo');
+    } catch (err) {
+      if (err.message === 'Clave incorrecta') { guardar('token', null); return mostrarLogin(); }
+      ponerEstado('error');
+    } finally {
+      cargando = false;
+      b.classList.remove('girando');
+    }
+  }
+
+  function ponerEstado(tipo) {
+    const el = $('#estado');
+    el.className = 'estado ' + tipo;
+    $('#estadoTxt').textContent = tipo === 'vivo' ? 'En vivo · ' + hora(new Date()) : 'Sin conexión';
+  }
+
+  function detectarNuevos(data) {
+    const ids = new Set(data.pagos.map(p => p.id));
+    if (estado.conocidos) {
+      const nuevos = data.pagos.filter(p => !estado.conocidos.has(p.id) && p.origen !== 'manual');
+      nuevos.slice(0, 3).forEach(p => toastPago(p));
+      if (nuevos.length && window.Efectos) { const r = $('#total').getBoundingClientRect(); Efectos.chispas(r.left + 90, r.top + r.height / 2, 40); }
+      if (nuevos.length) { sonar(); estado.nuevosIds = new Set(nuevos.map(p => p.id)); $('#total').classList.remove('salto'); void $('#total').offsetWidth; $('#total').classList.add('salto'); }
+    }
+    estado.conocidos = ids;
+  }
+
+  function pintarResumen() {
+    const d = estado.data;
+    if (window.Efectos) Efectos.contar($('#total'), estado.totalPrevio || 0, d.total, cop); else $('#total').textContent = cop(d.total);
+    estado.totalPrevio = d.total;
+    if (d.cantidad) {
+      const primero = d.pagos.map(p => p.fecha).sort()[0];
+      $('#totalSub').textContent = `${plural(d.cantidad, 'pago', 'pagos')} · desde las ${hora(fecha(primero))}`;
+    } else {
+      $('#totalSub').textContent = 'Sin pagos todavía';
+    }
+    $('#tQR').textContent = cop(d.totales.QR);
+    $('#tNequi').textContent = cop(d.totales.Nequi);
+    $('#cQR').textContent = plural(d.cantidades.QR || 0, 'pago', 'pagos');
+    $('#cNequi').textContent = plural(d.cantidades.Nequi || 0, 'pago', 'pagos');
+    const r = d.porRevisar || 0;
+    $('#alertaRevisar').hidden = !r;
+    if (r) $('#alertaRevisar').innerHTML = `<b>⚠️ ${plural(r, 'correo del banco no se pudo leer', 'correos del banco no se pudieron leer')}</b>Búscalos en el Gmail con la etiqueta <i>PagoRevisar</i> y, si es un pago, regístralo a mano.`;
+  }
+
+  function pintarPagos() {
+    const d = estado.data; if (!d) return;
+    const lista = d.pagos.filter(p => estado.filtro === 'Todos' || p.medio === estado.filtro);
+    if (!lista.length) {
+      $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.png" alt=""><b>${d.pagos.length ? 'Nada con este filtro' : 'Todavía no hay pagos'}</b>Los pagos por QR y Nequi van apareciendo aquí solitos.</div>`;
+      return;
+    }
+    let html = '', grupoActual = '';
+    lista.forEach(p => {
+      const f = fecha(p.fecha), g = diaLargo(f);
+      if (g !== grupoActual) { html += `<div class="grupo">${g}</div>`; grupoActual = g; }
+      const auto = p.origen !== 'manual';
+      const nuevo = estado.nuevosIds && estado.nuevosIds.has(p.id) ? ' nuevo' : '';
+      html += `
+        <div class="pago${nuevo}">
+          <div class="pago-ico ${esc(p.medio)}">${ICONOS[p.medio] || ''}</div>
+          <div class="pago-info">
+            <div class="pago-nombre">${esc(p.detalle || p.medio)}</div>
+            <div class="pago-meta">${hora(f)} <span class="badge${auto ? ' auto' : ''}">${auto ? '✓ ' : ''}${ORIGEN[p.origen] || esc(p.origen)}</span></div>
+          </div>
+          <div class="pago-monto">+${cop(p.monto)}</div>
+          <button class="icon-btn pago-borrar" data-borrar="${esc(p.id)}" title="Eliminar" aria-label="Eliminar">${ICONOS.borrar}</button>
+        </div>`;
+    });
+    $('#lista').innerHTML = html;
+    if (!estado.yaEntro) { $$('#lista .pago').forEach((el, i) => { el.classList.add('entra'); el.style.animationDelay = (i * 60) + 'ms'; }); estado.yaEntro = true; }
+    estado.nuevosIds = null;
+  }
+
+  async function pintarHistorial() {
+    $('#lista').innerHTML = '<div class="vacio">Cargando historial…</div>';
+    try {
+      const h = await api('historial');
+      if (!h.length) { $('#lista').innerHTML = '<div class="vacio"><img src="assets/simbolo.png" alt=""><b>Aún no hay cierres</b>Cuando cierres la primera jornada aparece aquí.</div>'; return; }
+      const hoy = new Date();
+      const hace7 = new Date(); hace7.setDate(hoy.getDate() - 7);
+      let semana = 0, mes = 0;
+      h.forEach(c => {
+        const f = fecha(c.hasta);
+        if (f >= hace7) semana += +c.total;
+        if (f.getMonth() === hoy.getMonth() && f.getFullYear() === hoy.getFullYear()) mes += +c.total;
+      });
+      let html = `<div class="resumen-hist"><div><span>Últimos 7 días</span><b>${cop(semana)}</b></div><div><span>Este mes</span><b>${cop(mes)}</b></div></div>`;
+      h.forEach(c => {
+        const f = fecha(c.hasta);
+        html += `
+          <div class="cierre-item">
+            <div class="cierre-fecha"><b>${f.getDate()}</b><span>${MESES[f.getMonth()]}</span></div>
+            <div class="cierre-info"><strong>${diaLargo(f)} · ${plural(+c.cantidad, 'pago', 'pagos')}${c.automatico ? ' <span class="badge">Automático</span>' : ''}</strong>QR ${cop(c.qr)} · Nequi ${cop(c.nequi)}</div>
+            <div class="cierre-total">${cop(c.total)}</div>
+          </div>`;
+      });
+      $('#lista').innerHTML = html;
+    } catch (err) {
+      $('#lista').innerHTML = `<div class="vacio"><b>No se pudo cargar</b>${esc(err.message)}</div>`;
+    }
+  }
+
+  /* ---------- pestañas y filtros ---------- */
+  $$('.tab').forEach(t => t.addEventListener('click', () => {
+    estado.vista = t.dataset.vista;
+    $$('.tab').forEach(x => x.classList.toggle('on', x === t));
+    $('#filtros').hidden = estado.vista !== 'pagos';
+    estado.vista === 'pagos' ? pintarPagos() : pintarHistorial();
+  }));
+  $$('[data-filtro]').forEach(c => c.addEventListener('click', () => {
+    estado.filtro = c.dataset.filtro;
+    $$('[data-filtro]').forEach(x => x.classList.toggle('on', x === c));
+    pintarPagos();
+  }));
+  $('#btnRefrescar').addEventListener('click', () => cargar(true));
+
+  /* ---------- eliminar ---------- */
+  $('#lista').addEventListener('click', async e => {
+    const b = e.target.closest('[data-borrar]'); if (!b) return;
+    const p = estado.data.pagos.find(x => x.id === b.dataset.borrar);
+    if (!p || !(await confirmar(`¿Eliminar el pago de ${cop(p.monto)}${p.detalle ? ' de ' + p.detalle : ''}?`, 'Eliminar'))) return;
+    try {
+      estado.data = await api('eliminar', { id: p.id });
+      estado.conocidos = new Set(estado.data.pagos.map(x => x.id));
+      pintarResumen(); pintarPagos(); toast('Pago eliminado');
+    } catch (err) { toast(err.message); }
+  });
+
+  /* ---------- confirmar (reemplaza confirm(), que algunos navegadores bloquean) ---------- */
+  function confirmar(texto, si) {
+    return new Promise(res => {
+      $('#confTexto').textContent = texto;
+      $('#confSi').textContent = si || 'Sí';
+      $('#mConfirmar').hidden = false;
+      const fin = v => { $('#mConfirmar').hidden = true; $('#confSi').onclick = $('#confNo').onclick = null; res(v); };
+      $('#confSi').onclick = () => fin(true);
+      $('#confNo').onclick = () => fin(false);
+    });
+  }
+
+  /* ---------- modales ---------- */
+  function abrirModal(id) { $(id).hidden = false; }
+  function cerrarModales() { $$('.modal').forEach(m => m.hidden = true); }
+  $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar-modal]')) cerrarModales(); }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModales(); });
+
+  let medioManual = 'Nequi';
+  function elegirMedio(m) {
+    medioManual = m;
+    $$('[data-medio]').forEach(x => x.classList.toggle('on', x.dataset.medio === m));
+    $('#mTitulo').textContent = 'Registrar pago ' + m;
+  }
+  $$('[data-medio]').forEach(c => c.addEventListener('click', () => elegirMedio(c.dataset.medio)));
+  $$('[data-accion="agregar"]').forEach(b => b.addEventListener('click', () => {
+    $('#inMonto').value = ''; $('#inDetalle').value = ''; elegirMedio('Nequi');
+    abrirModal('#mAgregar');
+    setTimeout(() => $('#inMonto').focus(), 60);
+  }));
+  const montoActual = () => Number($('#inMonto').value.replace(/\D/g, '')) || 0;
+  $('#inMonto').addEventListener('input', e => {
+    const n = montoActual();
+    e.target.value = n ? n.toLocaleString('es-CO') : '';
+  });
+  $$('[data-suma]').forEach(c => c.addEventListener('click', () => {
+    $('#inMonto').value = (montoActual() + Number(c.dataset.suma)).toLocaleString('es-CO');
+  }));
+  $('#inDetalle').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnGuardar').click(); });
+  $('#inMonto').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnGuardar').click(); });
+  $('#btnGuardar').addEventListener('click', async () => {
+    const monto = montoActual();
+    if (!monto) return toast('Escribe el monto');
+    const btn = $('#btnGuardar'); btn.disabled = true;
+    try {
+      estado.data = await api('agregar', { medio: medioManual, monto, detalle: $('#inDetalle').value.trim() });
+      estado.conocidos = new Set(estado.data.pagos.map(x => x.id));
+      pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
+      cerrarModales(); toast('Pago de ' + cop(monto) + ' guardado');
+    } catch (err) { toast(err.message); }
+    finally { btn.disabled = false; }
+  });
+
+  /* ---------- cierre ---------- */
+  let ultimoCierre = null;
+  $$('[data-accion="cerrar"]').forEach(b => b.addEventListener('click', () => {
+    const d = estado.data;
+    if (!d || !d.cantidad) return toast('No hay pagos para cerrar');
+    $('#cierrePreview').innerHTML = `
+      <div class="fila"><span>QR · ${plural(d.cantidades.QR || 0, 'pago', 'pagos')}</span><b>${cop(d.totales.QR)}</b></div>
+      <div class="fila"><span>Nequi · ${plural(d.cantidades.Nequi || 0, 'pago', 'pagos')}</span><b>${cop(d.totales.Nequi)}</b></div>
+      <div class="fila total"><span>Total</span><span>${cop(d.total)}</span></div>`;
+    $('#cierreConfirmar').hidden = false; $('#cierreResultado').hidden = true;
+    abrirModal('#mCierre');
+  }));
+  $('#btnConfirmarCierre').addEventListener('click', async () => {
+    const btn = $('#btnConfirmarCierre'); btn.disabled = true; btn.textContent = 'Cerrando…';
+    try {
+      const c = await api('cerrar');
+      ultimoCierre = c;
+      const f = fecha(c.cerrado);
+      $('#ticket').innerHTML = `
+        <img src="assets/logo.png" alt="${esc(CFG.negocio)}">
+        <div class="check">${ICONOS.check}</div>
+        <div class="t-titulo">Jornada cerrada</div>
+        <div class="t-fecha">${diaLargo(f)}, ${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}<br>Desde ${hora(fecha(c.desde))} hasta ${hora(fecha(c.hasta))}</div>
+        <div class="filas">
+          <div class="fila"><span>QR · ${plural(c.cantidades.QR || 0, 'pago', 'pagos')}</span><b>${cop(c.qr)}</b></div>
+          <div class="fila"><span>Nequi · ${plural(c.cantidades.Nequi || 0, 'pago', 'pagos')}</span><b>${cop(c.nequi)}</b></div>
+          <div class="fila total"><span>Total</span><span>${cop(c.total)}</span></div>
+        </div>`;
+      enlaceWhatsApp(c);
+      $('#cierreConfirmar').hidden = true; $('#cierreResultado').hidden = false;
+      if (window.Efectos) { const r = $('#ticket').getBoundingClientRect(); Efectos.chispas(r.left + r.width / 2, r.top + 120, 70); }
+      estado.conocidos = new Set();
+      cargar(false);
+    } catch (err) { toast(err.message); }
+    finally { btn.disabled = false; btn.textContent = 'Sí, cerrar jornada'; }
+  });
+  function enlaceWhatsApp(c) {
+    const f = fecha(c.cerrado);
+    const txt = `*Cierre ${CFG.negocio}*\n${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}\n\n` +
+      `QR: ${cop(c.qr)} (${(c.cantidades && c.cantidades.QR) || 0})\nNequi: ${cop(c.nequi)} (${(c.cantidades && c.cantidades.Nequi) || 0})\n\n*Total: ${cop(c.total)}* · ${plural(c.cantidad, 'pago', 'pagos')}`;
+    $('#btnWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+  }
+  // Dentro de un iframe (vista previa) el navegador no deja imprimir: se oculta el botón
+  let enIframe = false; try { enIframe = window.self !== window.top; } catch (e) { enIframe = true; }
+  $('#btnImprimir').hidden = enIframe;
+  $('#btnImprimir').addEventListener('click', () => { try { window.print(); } catch (e) {} });
+
+  /* ---------- toasts y sonido ---------- */
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    $('#toasts').appendChild(t);
+    setTimeout(() => { t.classList.add('saliendo'); setTimeout(() => t.remove(), 300); }, 2600);
+  }
+  function toastPago(p) {
+    const t = document.createElement('div');
+    t.className = 'toast pago-toast';
+    t.innerHTML = `<div class="t-ico" style="background:var(--${p.medio === 'QR' ? 'qr' : 'nequi'})">${ICONOS[p.medio]}</div><div><b>Llegó ${cop(p.monto)} por ${esc(p.medio)}</b><small>${esc(p.detalle || '')}</small></div>`;
+    $('#toasts').appendChild(t);
+    setTimeout(() => { t.classList.add('saliendo'); setTimeout(() => t.remove(), 300); }, 6000);
+  }
+
+  let audio;
+  function sonar() {
+    if (!estado.sonido) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = audio.currentTime;
+      [[880, 0], [1320, .12]].forEach(([f, d]) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t0 + d);
+        g.gain.linearRampToValueAtTime(.25, t0 + d + .02);
+        g.gain.exponentialRampToValueAtTime(.001, t0 + d + .45);
+        o.connect(g).connect(audio.destination);
+        o.start(t0 + d); o.stop(t0 + d + .5);
+      });
+    } catch (e) {}
+  }
+  function pintarSonido() {
+    $('#btnSonido').innerHTML = estado.sonido ? ICONOS.campana : ICONOS.silencio;
+    $('#btnSonido').title = estado.sonido ? 'Sonido activado' : 'Sonido apagado';
+  }
+  $('#btnSonido').addEventListener('click', () => {
+    estado.sonido = !estado.sonido; guardar('sonido', estado.sonido ? 'si' : 'no');
+    pintarSonido(); if (estado.sonido) sonar();
+  });
+  // iOS/Chrome exigen un toque antes de permitir sonido
+  document.addEventListener('pointerdown', () => {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+  }, { once: true });
+
+  /* ---------- arranque ---------- */
+  if (DEMO) { estado.token = 'demo'; iniciarApp(); }
+  else if (estado.token) iniciarApp();
+  else mostrarLogin();
+})();

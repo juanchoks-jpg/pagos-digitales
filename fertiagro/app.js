@@ -161,10 +161,15 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && estado.token) cargar(false); });
 
-  async function cargar(refrescar) {
-    const b = $('#btnRefrescar'); if (refrescar) b.classList.add('girando');
+  // manual = el usuario tocó ↻ (muestra el giro). Siempre se le pide al servidor revisar el correo:
+  // el servidor limita esas revisiones a una cada 20 s.
+  let cargando = false;
+  async function cargar(manual) {
+    if (cargando && !manual) return;
+    cargando = true;
+    const b = $('#btnRefrescar'); if (manual) b.classList.add('girando');
     try {
-      const data = await api('jornada', { refrescar: !!refrescar });
+      const data = await api('jornada', { refrescar: true });
       detectarNuevos(data);
       estado.data = data;
       pintarResumen();
@@ -174,6 +179,7 @@
       if (err.message === 'Clave incorrecta') { guardar('token', null); return mostrarLogin(); }
       ponerEstado('error');
     } finally {
+      cargando = false;
       b.classList.remove('girando');
     }
   }

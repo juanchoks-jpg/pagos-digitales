@@ -7,5 +7,5 @@ window.APP_CONFIG = {
   // Si lo dejas vacío, la app abre en MODO DEMO con datos de prueba.
   API_URL: '',
 
-  refrescoSeg: 30,
+  refrescoSeg: 15,
 };

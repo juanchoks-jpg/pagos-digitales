@@ -8,5 +8,5 @@ window.APP_CONFIG = {
   // Si lo dejas vacío, la app abre en MODO DEMO con datos de prueba.
   API_URL: 'https://script.google.com/macros/s/AKfycbwzECNimNA9m3K3V9wgZD0_Lq6jBmiH_g5H7hL6DwHDVIf7oaia6CdkZygYQRLxsBop6A/exec',
 
-  refrescoSeg: 30,             // cada cuánto se actualiza sola
+  refrescoSeg: 15,             // cada cuánto se actualiza sola
 };
