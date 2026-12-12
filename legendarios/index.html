@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Baruch Legendarios · Pagos</title>
+  <meta name="claude:search" content="Panel de control de pagos para una pizzería: muestra en vivo los pagos por QR y Nequi, el total de la jornada y el cierre del día con ticket. Diseño oscuro y dorado con polvo de oro animado y acentos rojos. Parecido a una caja registradora digital o punto de venta.">
+  <meta name="theme-color" content="#0D0B0A">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icono-180.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Legendarios Pagos">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tema-legendarios.css">
+  <script src="config.js"></script>
+</head>
+<body data-marca="legendarios">
+
+  <!-- ============ LOGIN ============ -->
+  <section id="login" class="login" hidden>
+    <form class="login-card" id="loginForm" autocomplete="off">
+      <img src="assets/logo.png" alt="Baruch Legendarios" class="login-logo">
+      <h1>Control de pagos</h1>
+      <p>QR y Nequi en tiempo real</p>
+      <input id="clave" type="password" placeholder="Clave de acceso" autocapitalize="characters" required>
+      <button class="btn btn-primario" type="submit" id="btnEntrar">Entrar</button>
+      <div class="login-error" id="loginError"></div>
+    </form>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <img class="logo" src="assets/logo.png" alt="Baruch Legendarios">
+      <div class="marca-nombre">Baruch Legendarios<small>Control de pagos</small></div>
+      <div class="estado" id="estado"><span class="dot"></span><span id="estadoTxt">Conectando…</span></div>
+      <div class="top-acciones">
+        <button class="icon-btn" id="btnSonido" title="Sonido de pagos nuevos" aria-label="Sonido"></button>
+        <button class="icon-btn" id="btnRefrescar" title="Actualizar" aria-label="Actualizar">
+          <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+        </button>
+        <button class="icon-btn" id="btnSalir" title="Salir" aria-label="Salir">
+          <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="demo-banner" id="demoBanner" hidden>Vista de demostración · datos de ejemplo</div>
+
+    <main class="layout">
+      <!-- Panel izquierdo -->
+      <aside class="panel">
+        <div class="total-card">
+          <div class="total-label">Total de la jornada</div>
+          <div class="total" id="total">$0</div>
+          <div class="total-sub" id="totalSub">Sin pagos todavía</div>
+          <canvas class="brasas" id="brasas" aria-hidden="true"></canvas>
+          <img class="total-simbolo" src="assets/simbolo.png" alt="">
+        </div>
+
+        <div class="medios">
+          <div class="medio-card qr">
+            <div class="medio-ico"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z"/></svg></div>
+            <div class="medio-nombre">QR</div>
+            <div class="medio-total" id="tQR">$0</div>
+            <div class="medio-cant" id="cQR">0 pagos</div>
+          </div>
+          <div class="medio-card nequi">
+            <div class="medio-ico"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div>
+            <div class="medio-nombre">Nequi</div>
+            <div class="medio-total" id="tNequi">$0</div>
+            <div class="medio-cant" id="cNequi">0 pagos</div>
+          </div>
+        </div>
+
+        <div class="panel-botones">
+          <button class="btn btn-secundario" data-accion="agregar">+ Registrar pago Nequi</button>
+          <button class="btn btn-primario" data-accion="cerrar">Cerrar jornada</button>
+        </div>
+      </aside>
+
+      <!-- Lista -->
+      <section class="lista-card">
+        <div class="lista-head">
+          <div class="tabs" role="tablist">
+            <button class="tab on" data-vista="pagos">Pagos</button>
+            <button class="tab" data-vista="historial">Historial</button>
+          </div>
+          <div class="filtros" id="filtros">
+            <button class="chip on" data-filtro="Todos">Todos</button>
+            <button class="chip" data-filtro="QR">QR</button>
+            <button class="chip" data-filtro="Nequi">Nequi</button>
+          </div>
+        </div>
+        <div class="alerta" id="alertaRevisar" hidden></div>
+        <div class="lista" id="lista"></div>
+      </section>
+    </main>
+
+    <!-- Barra inferior (celular) -->
+    <nav class="bottom-bar">
+      <button class="btn btn-secundario" data-accion="agregar">+ Nequi</button>
+      <button class="btn btn-primario" data-accion="cerrar">Cerrar jornada</button>
+    </nav>
+  </div>
+
+  <!-- ============ MODAL: AGREGAR ============ -->
+  <div class="modal" id="mAgregar" hidden>
+    <div class="hoja">
+      <div class="hoja-head">
+        <h2 id="mTitulo">Registrar pago</h2>
+        <button class="icon-btn" data-cerrar-modal aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <p class="hoja-ayuda">Para pagos que no se registraron solos.</p>
+      <div class="medio-sel">
+        <button class="chip on" data-medio="Nequi">Nequi</button>
+        <button class="chip" data-medio="QR">QR</button>
+      </div>
+      <div class="monto-input">
+        <span>$</span>
+        <input id="inMonto" inputmode="numeric" placeholder="0" autocomplete="off">
+      </div>
+      <div class="rapidos">
+        <button class="chip" data-suma="10000">+10 mil</button>
+        <button class="chip" data-suma="20000">+20 mil</button>
+        <button class="chip" data-suma="50000">+50 mil</button>
+        <button class="chip" data-suma="100000">+100 mil</button>
+      </div>
+      <input id="inDetalle" class="input" placeholder="¿Quién pagó? (opcional)" autocomplete="off">
+      <button class="btn btn-primario btn-full" id="btnGuardar">Guardar pago</button>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: CIERRE ============ -->
+  <div class="modal" id="mCierre" hidden>
+    <div class="hoja">
+      <!-- Paso 1: confirmar -->
+      <div id="cierreConfirmar">
+        <div class="hoja-head">
+          <h2>¿Cerrar la jornada?</h2>
+          <button class="icon-btn" data-cerrar-modal aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <p class="hoja-ayuda">Se suma todo lo recibido y la app arranca en ceros para la siguiente jornada.</p>
+        <div class="preview" id="cierrePreview"></div>
+        <button class="btn btn-primario btn-full" id="btnConfirmarCierre">Sí, cerrar jornada</button>
+      </div>
+      <!-- Paso 2: resultado -->
+      <div id="cierreResultado" hidden>
+        <div class="ticket" id="ticket"></div>
+        <div class="ticket-acciones">
+          <a class="btn btn-whatsapp" id="btnWhatsApp" href="https://wa.me/" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+          <button class="btn btn-claro" id="btnImprimir">Imprimir</button>
+          <button class="btn btn-primario" data-cerrar-modal>Listo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: CONFIRMAR ============ -->
+  <div class="modal" id="mConfirmar" hidden>
+    <div class="hoja hoja-chica">
+      <h2 id="confTexto">¿Seguro?</h2>
+      <div class="conf-botones">
+        <button class="btn btn-claro" id="confNo">Cancelar</button>
+        <button class="btn btn-primario" id="confSi">Sí</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chispas" id="chispas" aria-hidden="true"></div>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="efectos.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

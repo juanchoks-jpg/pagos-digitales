@@ -1,0 +1,188 @@
+/* Fuentes incluidas en la app (no dependen de internet) */
+@font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Bebas Neue'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/bebas-neue-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 800; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
+
+/* =========================================================
+   TEMA BARUCH LEGENDARIOS — pizzería de reyes
+   Negro + oro + rojo corona
+   ========================================================= */
+[data-marca="legendarios"] {
+  --fondo: #0D0B0A;
+  --card: #171412;
+  --card-2: #221D18;
+  --texto: #F7F0E1;
+  --suave: #B8A88A;
+  --borde: rgba(242, 193, 78, .16);
+  --primario: #C8202A;
+  --primario-2: #8F141B;
+  --secundario: #E8B04A;
+  --secundario-2: #F2C14E;
+  --oro: #F2C14E;
+  --qr: #B71C24;
+  --nequi: #D4147F;
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) { [data-marca="legendarios"] *, [data-marca="legendarios"] *::before, [data-marca="legendarios"] *::after { animation: none !important; transition: none !important; } }
+
+body[data-marca="legendarios"] {
+  background:
+    radial-gradient(900px 520px at 12% -12%, rgba(200, 32, 42, .26), transparent 62%),
+    radial-gradient(700px 520px at 105% 8%, rgba(242, 193, 78, .14), transparent 60%),
+    var(--fondo);
+  background-attachment: fixed;
+  color: var(--texto);
+}
+
+/* ---------- Login ---------- */
+[data-marca="legendarios"] .login { background: radial-gradient(700px 400px at 50% 20%, rgba(227, 154, 79, .22), transparent 65%), radial-gradient(900px 500px at 50% 110%, rgba(124, 39, 36, .45), transparent 60%), var(--fondo); }
+[data-marca="legendarios"] .login-card { background: rgba(28, 26, 27, .85); border: 1px solid var(--borde); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); backdrop-filter: blur(10px); }
+[data-marca="legendarios"] .login-logo { width: 170px; border-radius: 50%; animation: neon-encender 1.6s ease-out both, neon 3.6s ease-in-out 1.6s infinite; }
+[data-marca="legendarios"] .login-card h1 { font-family: 'Cinzel', serif; font-weight: 700; font-size: 30px; letter-spacing: 1px; color: var(--oro); }
+[data-marca="legendarios"] .login-card input { background: #121011; border-color: rgba(255, 255, 255, .12); color: var(--texto); }
+[data-marca="legendarios"] .login-card input:focus { border-color: var(--oro); }
+
+@keyframes neon { 0%, 100% { box-shadow: 0 0 0 2px rgba(244, 184, 96, .35), 0 0 18px rgba(227, 154, 79, .35); } 50% { box-shadow: 0 0 0 2px rgba(244, 184, 96, .6), 0 0 34px rgba(227, 154, 79, .7); } }
+@keyframes neon-encender { 0% { opacity: 0; } 10% { opacity: 1; } 14% { opacity: .2; } 22% { opacity: 1; } 26% { opacity: .4; } 40%, 100% { opacity: 1; } }
+
+/* ---------- Barra superior ---------- */
+[data-marca="legendarios"] .topbar { background: rgba(18, 16, 17, .82); border-bottom: 1px solid var(--borde); }
+[data-marca="legendarios"] .topbar .logo { animation: neon 3.6s ease-in-out infinite; }
+[data-marca="legendarios"] .marca-nombre { font-family: 'Cinzel', serif; font-weight: 700; font-size: 21px; letter-spacing: .5px; line-height: 1.05; background: linear-gradient(180deg, #FFF0B8, #F2C14E 55%, #C9922E); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-marca="legendarios"] .marca-nombre small { -webkit-text-fill-color: var(--suave); color: var(--suave); }
+[data-marca="legendarios"] .marca-nombre small { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: 0; font-size: 12px; margin-top: 3px; }
+[data-marca="legendarios"] .demo-banner { background: rgba(244, 184, 96, .1); color: var(--oro); }
+
+/* ---------- Tarjeta del total con brasas ---------- */
+[data-marca="legendarios"] .total-card {
+  background: linear-gradient(150deg, #2E2410 0%, #1D1812 45%, #151210 100%);
+  border: 1px solid rgba(244, 184, 96, .2);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+  min-height: 190px;
+}
+[data-marca="legendarios"] .brasas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+[data-marca="legendarios"] .total-label { position: relative; text-transform: none; letter-spacing: .2px; font-size: 14px; color: var(--oro); opacity: 1; }
+[data-marca="legendarios"] #total {
+  position: relative; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 82px; line-height: .95; letter-spacing: 1.5px; white-space: nowrap; margin: 10px 0 6px;
+  background: linear-gradient(180deg, #FFF0B8 0%, #F2C14E 50%, #C9922E 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px rgba(244, 184, 96, .35));
+}
+[data-marca="legendarios"] .total-sub { position: relative; color: #E9DCCB; }
+[data-marca="legendarios"] .total-simbolo { opacity: .28; width: 190px; right: -42px; bottom: -48px; border-radius: 50%; animation: respira 4s ease-in-out infinite; }
+@keyframes respira { 0%, 100% { filter: drop-shadow(0 0 6px rgba(227, 154, 79, .3)); opacity: .24; } 50% { filter: drop-shadow(0 0 22px rgba(227, 154, 79, .7)); opacity: .36; } }
+
+/* ---------- Tarjetas QR / Nequi ---------- */
+[data-marca="legendarios"] .medio-card { background: var(--card); border-color: var(--borde); transition: transform .2s ease, border-color .2s ease; }
+[data-marca="legendarios"] .medio-card:hover { transform: translateY(-3px); border-color: rgba(244, 184, 96, .35); }
+[data-marca="legendarios"] .medio-card.qr .medio-ico { box-shadow: 0 6px 18px rgba(158, 51, 48, .5); }
+[data-marca="legendarios"] .medio-card.nequi .medio-ico { box-shadow: 0 6px 18px rgba(212, 20, 127, .45); }
+[data-marca="legendarios"] .medio-total { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 36px; letter-spacing: 1px; line-height: 1; margin-top: 6px; color: var(--texto); }
+
+/* ---------- Botones ---------- */
+[data-marca="legendarios"] .btn-secundario { background: linear-gradient(135deg, #FFE08A, #D9A03A); color: #1A140C; box-shadow: 0 10px 26px rgba(227, 154, 79, .3); }
+[data-marca="legendarios"] .btn-primario { background: linear-gradient(135deg, #DA2E37, #A3161D); color: #FFF7E6; box-shadow: 0 10px 26px rgba(200, 32, 42, .4); }
+[data-marca="legendarios"] .btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+[data-marca="legendarios"] .btn-claro { background: #2A2627; color: var(--texto); }
+[data-marca="legendarios"] .icon-btn:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+
+/* ---------- Lista de pagos ---------- */
+[data-marca="legendarios"] .lista-card { background: var(--card); border-color: var(--borde); }
+[data-marca="legendarios"] .lista-head { border-color: rgba(255, 255, 255, .06); }
+[data-marca="legendarios"] .tabs { background: #121011; }
+[data-marca="legendarios"] .tab { color: var(--suave); }
+[data-marca="legendarios"] .tab.on { background: #2E2A2B; color: var(--texto); box-shadow: none; }
+[data-marca="legendarios"] .chip { background: transparent; border-color: rgba(255, 255, 255, .12); color: var(--suave); }
+[data-marca="legendarios"] .chip.on { background: var(--oro); border-color: var(--oro); color: #1F1D1E; }
+[data-marca="legendarios"] .grupo { color: #8E8073; }
+[data-marca="legendarios"] .pago:hover { background: rgba(255, 255, 255, .03); }
+[data-marca="legendarios"] .pago-ico { box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+[data-marca="legendarios"] .pago-nombre { color: var(--texto); }
+[data-marca="legendarios"] .pago-monto { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 26px; letter-spacing: 1px; color: var(--oro); }
+[data-marca="legendarios"] .badge { background: rgba(255, 255, 255, .06); color: var(--suave); }
+[data-marca="legendarios"] .badge.auto { background: rgba(244, 184, 96, .12); color: var(--oro); }
+[data-marca="legendarios"] .pago-borrar { color: #6E6258; }
+[data-marca="legendarios"] .pago-borrar:hover { background: rgba(211, 47, 47, .15); color: #FF8A80; }
+[data-marca="legendarios"] .vacio { color: var(--suave); }
+[data-marca="legendarios"] .vacio b { color: var(--texto); }
+
+/* Entrada escalonada al abrir */
+[data-marca="legendarios"] .pago.entra { animation: entra .55s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes entra { from { opacity: 0; transform: translateY(14px); } }
+
+/* Pago nuevo: cae y "chisporrotea" */
+[data-marca="legendarios"] .pago.nuevo { animation: chisporrotea 2.6s ease both; }
+@keyframes chisporrotea {
+  0% { opacity: 0; transform: translateY(-16px) scale(.98); background: rgba(227, 154, 79, .3); box-shadow: inset 0 0 0 1px rgba(244, 184, 96, .8), 0 0 30px rgba(227, 154, 79, .35); }
+  15% { opacity: 1; transform: none; }
+  55% { background: rgba(227, 154, 79, .14); box-shadow: inset 0 0 0 1px rgba(244, 184, 96, .4), 0 0 18px rgba(227, 154, 79, .2); }
+  100% { background: transparent; box-shadow: none; }
+}
+
+/* ---------- Historial ---------- */
+[data-marca="legendarios"] .resumen-hist div { background: var(--card-2); }
+[data-marca="legendarios"] .resumen-hist b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; letter-spacing: 1px; color: var(--oro); }
+[data-marca="legendarios"] .cierre-item { border-color: rgba(255, 255, 255, .06); }
+[data-marca="legendarios"] .cierre-fecha { background: rgba(244, 184, 96, .1); color: var(--oro); }
+[data-marca="legendarios"] .cierre-info strong { color: var(--texto); }
+[data-marca="legendarios"] .cierre-total { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 26px; letter-spacing: 1px; }
+[data-marca="legendarios"] .alerta { background: rgba(244, 184, 96, .1); color: #FFD98A; border-color: rgba(244, 184, 96, .3); }
+
+/* ---------- Modales ---------- */
+[data-marca="legendarios"] .modal { background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); }
+[data-marca="legendarios"] .hoja { background: var(--card); color: var(--texto); border: 1px solid var(--borde); }
+[data-marca="legendarios"] .hoja-chica { max-width: 380px; }
+[data-marca="legendarios"] .hoja-chica h2 { font-size: 18px; line-height: 1.4; margin-bottom: 18px; }
+.conf-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+[data-marca="legendarios"] .monto-input { border-color: rgba(255, 255, 255, .12); }
+[data-marca="legendarios"] .monto-input input { color: var(--texto); font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 46px; letter-spacing: 1px; }
+[data-marca="legendarios"] .input { background: #121011; border-color: rgba(255, 255, 255, .12); color: var(--texto); }
+[data-marca="legendarios"] .preview { background: var(--card-2); }
+[data-marca="legendarios"] .preview .fila.total { border-color: rgba(255, 255, 255, .15); }
+
+/* Ticket de cierre: papel de caja con borde rasgado */
+[data-marca="legendarios"] .ticket {
+  background: #FDF6EC; color: #1F1D1E; border-radius: 6px 6px 0 0; padding: 22px 18px 30px;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%;
+          mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%;
+  animation: imprime .7s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes imprime { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+[data-marca="legendarios"] .ticket img { width: 110px; border-radius: 50%; }
+[data-marca="legendarios"] .ticket .t-titulo { font-family: 'Cinzel', serif; font-weight: 700; font-size: 24px; letter-spacing: .5px; }
+[data-marca="legendarios"] .ticket .t-fecha { color: #6E6258; }
+[data-marca="legendarios"] .ticket .filas { background: transparent; border-top: 1.5px dashed #CDBBA6; border-radius: 0; padding: 10px 2px 0; }
+[data-marca="legendarios"] .ticket .fila.total span:last-child { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 34px; letter-spacing: 1px; color: #A3161D; }
+[data-marca="legendarios"] .ticket .check { background: #C8202A; animation: pop .5s .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes pop { from { transform: scale(0); } }
+
+/* ---------- Avisos ---------- */
+[data-marca="legendarios"] .toast { background: #2A2627; color: var(--texto); border: 1px solid var(--borde); }
+[data-marca="legendarios"] .toast.pago-toast { background: #1C1A1B; border-left: 5px solid var(--oro); box-shadow: 0 16px 40px rgba(0, 0, 0, .5), 0 0 24px rgba(227, 154, 79, .25); }
+[data-marca="legendarios"] .toast small { color: var(--suave); }
+
+/* ---------- Chispas ---------- */
+.chispas { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+.chispas span { position: absolute; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+
+/* ---------- Celular ---------- */
+a.btn { display: block; text-align: center; text-decoration: none; }
+[data-marca="legendarios"] .preview .fila.total span:last-child { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; letter-spacing: 1px; color: var(--oro); }
+
+@media (max-width: 680px) {
+  [data-marca="legendarios"] .bottom-bar { background: rgba(18, 16, 17, .94); border-top-color: var(--borde); }
+  [data-marca="legendarios"] #total { font-size: 68px; }
+  [data-marca="legendarios"] .marca-nombre { font-size: 17px; }
+}
+
+/* Destello de oro que cruza el total */
+[data-marca="legendarios"] .total-card::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 240, 184, .16) 50%, transparent 60%);
+  transform: translateX(-100%); animation: destello 5s ease-in-out 1.5s infinite;
+}
+@keyframes destello { 0% { transform: translateX(-100%); } 35%, 100% { transform: translateX(100%); } }
+[data-marca="legendarios"] .topbar .logo { box-shadow: 0 0 0 2px rgba(242, 193, 78, .5); }
