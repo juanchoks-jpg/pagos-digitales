@@ -1,0 +1,177 @@
+/* Fuentes incluidas en la app (no dependen de internet) */
+@font-face { font-family: 'Bebas Neue'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/bebas-neue-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 800; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
+
+/* =========================================================
+   TEMA LA TERRAZA BARUCH — noche de parrilla
+   Carbón + vinotinto + naranja brasa + dorado neón
+   ========================================================= */
+[data-marca="baruch"] {
+  --fondo: #121011;
+  --card: #1C1A1B;
+  --card-2: #252223;
+  --texto: #F6EEE3;
+  --suave: #B9AA99;
+  --borde: rgba(244, 184, 96, .14);
+  --primario: #8E2C29;
+  --primario-2: #5E1D1B;
+  --secundario: #E39A4F;
+  --secundario-2: #F4B860;
+  --oro: #F4B860;
+  --qr: #9E3330;
+  --nequi: #D4147F;
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) { [data-marca="baruch"] *, [data-marca="baruch"] *::before, [data-marca="baruch"] *::after { animation: none !important; transition: none !important; } }
+
+body[data-marca="baruch"] {
+  background:
+    radial-gradient(900px 520px at 12% -12%, rgba(124, 39, 36, .5), transparent 62%),
+    radial-gradient(700px 520px at 105% 8%, rgba(227, 154, 79, .16), transparent 60%),
+    var(--fondo);
+  background-attachment: fixed;
+  color: var(--texto);
+}
+
+/* ---------- Login ---------- */
+[data-marca="baruch"] .login { background: radial-gradient(700px 400px at 50% 20%, rgba(227, 154, 79, .22), transparent 65%), radial-gradient(900px 500px at 50% 110%, rgba(124, 39, 36, .45), transparent 60%), var(--fondo); }
+[data-marca="baruch"] .login-card { background: rgba(28, 26, 27, .85); border: 1px solid var(--borde); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); backdrop-filter: blur(10px); }
+[data-marca="baruch"] .login-logo { width: 170px; border-radius: 50%; animation: neon-encender 1.6s ease-out both, neon 3.6s ease-in-out 1.6s infinite; }
+[data-marca="baruch"] .login-card h1 { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 40px; letter-spacing: 1px; color: var(--oro); }
+[data-marca="baruch"] .login-card input { background: #121011; border-color: rgba(255, 255, 255, .12); color: var(--texto); }
+[data-marca="baruch"] .login-card input:focus { border-color: var(--oro); }
+
+@keyframes neon { 0%, 100% { box-shadow: 0 0 0 2px rgba(244, 184, 96, .35), 0 0 18px rgba(227, 154, 79, .35); } 50% { box-shadow: 0 0 0 2px rgba(244, 184, 96, .6), 0 0 34px rgba(227, 154, 79, .7); } }
+@keyframes neon-encender { 0% { opacity: 0; } 10% { opacity: 1; } 14% { opacity: .2; } 22% { opacity: 1; } 26% { opacity: .4; } 40%, 100% { opacity: 1; } }
+
+/* ---------- Barra superior ---------- */
+[data-marca="baruch"] .topbar { background: rgba(18, 16, 17, .82); border-bottom: 1px solid var(--borde); }
+[data-marca="baruch"] .topbar .logo { animation: neon 3.6s ease-in-out infinite; }
+[data-marca="baruch"] .marca-nombre { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 26px; letter-spacing: 1px; line-height: 1; color: var(--texto); }
+[data-marca="baruch"] .marca-nombre small { font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: 0; font-size: 12px; margin-top: 3px; }
+[data-marca="baruch"] .demo-banner { background: rgba(244, 184, 96, .1); color: var(--oro); }
+
+/* ---------- Tarjeta del total con brasas ---------- */
+[data-marca="baruch"] .total-card {
+  background: linear-gradient(150deg, #3A1615 0%, #24191A 45%, #1C1A1B 100%);
+  border: 1px solid rgba(244, 184, 96, .2);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+  min-height: 190px;
+}
+[data-marca="baruch"] .brasas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+[data-marca="baruch"] .total-label { position: relative; text-transform: none; letter-spacing: .2px; font-size: 14px; color: var(--oro); opacity: 1; }
+[data-marca="baruch"] #total {
+  position: relative; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 82px; line-height: .95; letter-spacing: 1.5px; white-space: nowrap; margin: 10px 0 6px;
+  background: linear-gradient(180deg, #FFE3A3 0%, #F4B860 50%, #E39A4F 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px rgba(244, 184, 96, .35));
+}
+[data-marca="baruch"] .total-sub { position: relative; color: #E9DCCB; }
+[data-marca="baruch"] .total-simbolo { opacity: .28; width: 190px; right: -42px; bottom: -48px; border-radius: 50%; animation: respira 4s ease-in-out infinite; }
+@keyframes respira { 0%, 100% { filter: drop-shadow(0 0 6px rgba(227, 154, 79, .3)); opacity: .24; } 50% { filter: drop-shadow(0 0 22px rgba(227, 154, 79, .7)); opacity: .36; } }
+
+/* ---------- Tarjetas QR / Nequi ---------- */
+[data-marca="baruch"] .medio-card { background: var(--card); border-color: var(--borde); transition: transform .2s ease, border-color .2s ease; }
+[data-marca="baruch"] .medio-card:hover { transform: translateY(-3px); border-color: rgba(244, 184, 96, .35); }
+[data-marca="baruch"] .medio-card.qr .medio-ico { box-shadow: 0 6px 18px rgba(158, 51, 48, .5); }
+[data-marca="baruch"] .medio-card.nequi .medio-ico { box-shadow: 0 6px 18px rgba(212, 20, 127, .45); }
+[data-marca="baruch"] .medio-total { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 36px; letter-spacing: 1px; line-height: 1; margin-top: 6px; color: var(--texto); }
+
+/* ---------- Botones ---------- */
+[data-marca="baruch"] .btn-secundario { background: linear-gradient(135deg, #F7C877, #E39A4F); color: #1F1D1E; box-shadow: 0 10px 26px rgba(227, 154, 79, .3); }
+[data-marca="baruch"] .btn-primario { background: linear-gradient(135deg, #A8352F, #7C2724); color: #FDF6EC; box-shadow: 0 10px 26px rgba(124, 39, 36, .45); }
+[data-marca="baruch"] .btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+[data-marca="baruch"] .btn-claro { background: #2A2627; color: var(--texto); }
+[data-marca="baruch"] .icon-btn:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+
+/* ---------- Lista de pagos ---------- */
+[data-marca="baruch"] .lista-card { background: var(--card); border-color: var(--borde); }
+[data-marca="baruch"] .lista-head { border-color: rgba(255, 255, 255, .06); }
+[data-marca="baruch"] .tabs { background: #121011; }
+[data-marca="baruch"] .tab { color: var(--suave); }
+[data-marca="baruch"] .tab.on { background: #2E2A2B; color: var(--texto); box-shadow: none; }
+[data-marca="baruch"] .chip { background: transparent; border-color: rgba(255, 255, 255, .12); color: var(--suave); }
+[data-marca="baruch"] .chip.on { background: var(--oro); border-color: var(--oro); color: #1F1D1E; }
+[data-marca="baruch"] .grupo { color: #8E8073; }
+[data-marca="baruch"] .pago:hover { background: rgba(255, 255, 255, .03); }
+[data-marca="baruch"] .pago-ico { box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+[data-marca="baruch"] .pago-nombre { color: var(--texto); }
+[data-marca="baruch"] .pago-monto { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 26px; letter-spacing: 1px; color: var(--oro); }
+[data-marca="baruch"] .badge { background: rgba(255, 255, 255, .06); color: var(--suave); }
+[data-marca="baruch"] .badge.auto { background: rgba(244, 184, 96, .12); color: var(--oro); }
+[data-marca="baruch"] .pago-borrar { color: #6E6258; }
+[data-marca="baruch"] .pago-borrar:hover { background: rgba(211, 47, 47, .15); color: #FF8A80; }
+[data-marca="baruch"] .vacio { color: var(--suave); }
+[data-marca="baruch"] .vacio b { color: var(--texto); }
+
+/* Entrada escalonada al abrir */
+[data-marca="baruch"] .pago.entra { animation: entra .55s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes entra { from { opacity: 0; transform: translateY(14px); } }
+
+/* Pago nuevo: cae y "chisporrotea" */
+[data-marca="baruch"] .pago.nuevo { animation: chisporrotea 2.6s ease both; }
+@keyframes chisporrotea {
+  0% { opacity: 0; transform: translateY(-16px) scale(.98); background: rgba(227, 154, 79, .3); box-shadow: inset 0 0 0 1px rgba(244, 184, 96, .8), 0 0 30px rgba(227, 154, 79, .35); }
+  15% { opacity: 1; transform: none; }
+  55% { background: rgba(227, 154, 79, .14); box-shadow: inset 0 0 0 1px rgba(244, 184, 96, .4), 0 0 18px rgba(227, 154, 79, .2); }
+  100% { background: transparent; box-shadow: none; }
+}
+
+/* ---------- Historial ---------- */
+[data-marca="baruch"] .resumen-hist div { background: var(--card-2); }
+[data-marca="baruch"] .resumen-hist b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; letter-spacing: 1px; color: var(--oro); }
+[data-marca="baruch"] .cierre-item { border-color: rgba(255, 255, 255, .06); }
+[data-marca="baruch"] .cierre-fecha { background: rgba(244, 184, 96, .1); color: var(--oro); }
+[data-marca="baruch"] .cierre-info strong { color: var(--texto); }
+[data-marca="baruch"] .cierre-total { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 26px; letter-spacing: 1px; }
+[data-marca="baruch"] .alerta { background: rgba(244, 184, 96, .1); color: #FFD98A; border-color: rgba(244, 184, 96, .3); }
+
+/* ---------- Modales ---------- */
+[data-marca="baruch"] .modal { background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); }
+[data-marca="baruch"] .hoja { background: var(--card); color: var(--texto); border: 1px solid var(--borde); }
+[data-marca="baruch"] .hoja-chica { max-width: 380px; }
+[data-marca="baruch"] .hoja-chica h2 { font-size: 18px; line-height: 1.4; margin-bottom: 18px; }
+.conf-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+[data-marca="baruch"] .monto-input { border-color: rgba(255, 255, 255, .12); }
+[data-marca="baruch"] .monto-input input { color: var(--texto); font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 46px; letter-spacing: 1px; }
+[data-marca="baruch"] .input { background: #121011; border-color: rgba(255, 255, 255, .12); color: var(--texto); }
+[data-marca="baruch"] .preview { background: var(--card-2); }
+[data-marca="baruch"] .preview .fila.total { border-color: rgba(255, 255, 255, .15); }
+
+/* Ticket de cierre: papel de caja con borde rasgado */
+[data-marca="baruch"] .ticket {
+  background: #FDF6EC; color: #1F1D1E; border-radius: 6px 6px 0 0; padding: 22px 18px 30px;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%;
+          mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%;
+  animation: imprime .7s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes imprime { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+[data-marca="baruch"] .ticket img { width: 110px; border-radius: 50%; }
+[data-marca="baruch"] .ticket .t-titulo { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 32px; letter-spacing: 1px; }
+[data-marca="baruch"] .ticket .t-fecha { color: #6E6258; }
+[data-marca="baruch"] .ticket .filas { background: transparent; border-top: 1.5px dashed #CDBBA6; border-radius: 0; padding: 10px 2px 0; }
+[data-marca="baruch"] .ticket .fila.total span:last-child { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 34px; letter-spacing: 1px; color: #7C2724; }
+[data-marca="baruch"] .ticket .check { background: #7C2724; animation: pop .5s .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes pop { from { transform: scale(0); } }
+
+/* ---------- Avisos ---------- */
+[data-marca="baruch"] .toast { background: #2A2627; color: var(--texto); border: 1px solid var(--borde); }
+[data-marca="baruch"] .toast.pago-toast { background: #1C1A1B; border-left: 5px solid var(--oro); box-shadow: 0 16px 40px rgba(0, 0, 0, .5), 0 0 24px rgba(227, 154, 79, .25); }
+[data-marca="baruch"] .toast small { color: var(--suave); }
+
+/* ---------- Chispas ---------- */
+.chispas { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+.chispas span { position: absolute; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+
+/* ---------- Celular ---------- */
+a.btn { display: block; text-align: center; text-decoration: none; }
+[data-marca="baruch"] .preview .fila.total span:last-child { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; letter-spacing: 1px; color: var(--oro); }
+
+@media (max-width: 680px) {
+  [data-marca="baruch"] .bottom-bar { background: rgba(18, 16, 17, .94); border-top-color: var(--borde); }
+  [data-marca="baruch"] #total { font-size: 68px; }
+  [data-marca="baruch"] .marca-nombre { font-size: 22px; }
+}
