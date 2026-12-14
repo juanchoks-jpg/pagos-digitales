@@ -353,3 +353,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   #ticket { position: absolute; left: 0; top: 0; width: 80mm; }
   .modal { background: none; }
 }
+
+/* v5: estados de conexión */
+.estado.reconectando .dot { background: #F2A900; box-shadow: none; animation: parpadeo 1s infinite; }
+.estado.offline .dot, .estado.error .dot { background: #D32F2F; box-shadow: none; animation: parpadeo 1.6s infinite; }
+@keyframes parpadeo { 50% { opacity: .35; } }
+.estado.actualizando .dot { background: #9AA5AE; box-shadow: none; animation: parpadeo 1s infinite; }
+.estado.atrasado .dot { background: #F2A900; box-shadow: none; animation: parpadeo 1.6s infinite; }

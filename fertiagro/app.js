@@ -2,7 +2,9 @@
    Control de pagos QR + Nequi — interfaz
    ========================================================= */
 (() => {
+  const VERSION_APP = 7; // el servidor (Code.gs) debe ser de esta versión o mayor
   const CFG = window.APP_CONFIG || {};
+  CFG.API_URL = String(CFG.API_URL || '').trim();
   const DEMO = !CFG.API_URL;
   const KEY = 'pagos_' + (CFG.marca || 'app');
   const $ = s => document.querySelector(s);
@@ -31,7 +33,8 @@
   // "2026-12-08 14:35:10" → Date local
   function fecha(s) {
     const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
-    return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : new Date(s);
+    const d = m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : new Date(s);
+    return isNaN(d) ? new Date() : d;
   }
   function hora(d) {
     let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
@@ -58,15 +61,47 @@
   const ORIGEN = { correo: 'Correo', sms: 'SMS', manual: 'Manual' };
 
   /* ---------- API ---------- */
+  // Toda petición tiene tiempo límite: si el internet se cuelga, la app no se queda "pegada" esperando.
+  async function pedir(cuerpo, seg) {
+    const ms = (seg || 25) * 1000;
+    const ctrl = window.AbortController ? new AbortController() : null;
+    let t1, t2;
+    try {
+      const peticion = (async () => {
+        const res = await fetch(CFG.API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ token: estado.token, ...cuerpo }), // text/plain: sin preflight CORS
+          signal: ctrl ? ctrl.signal : undefined,
+        });
+        const txt = await res.text();
+        let j;
+        // Si Google devuelve una página en vez de datos (permiso caído, implementación mal hecha…)
+        try { j = JSON.parse(txt); } catch (e) { const er = new Error('SERVIDOR_RARO'); er.servidor = true; throw er; }
+        if (!j.ok) { const er = new Error(j.error || 'Error del servidor'); er.servidor = true; throw er; }
+        return j;
+      })();
+      if (ctrl) t1 = setTimeout(() => ctrl.abort(), ms);
+      // Respaldo para navegadores viejos: la app nunca espera más del tiempo límite
+      const limite = new Promise((_, no) => { t2 = setTimeout(() => no(new Error('El servidor tardó demasiado')), ms + 1000); });
+      const j = await Promise.race([peticion, limite]);
+      if (j.firma) estado.firma = j.firma;
+      if (cuerpo.accion === 'jornada' || cuerpo.accion === 'ping' || 'v' in j) revisarVersion(j.v);
+      return j;
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw new Error('El servidor tardó demasiado');
+      throw err;
+    } finally {
+      clearTimeout(t1); clearTimeout(t2);
+    }
+  }
   async function api(accion, datos = {}) {
     if (DEMO) return demoApi(accion, datos);
-    const res = await fetch(CFG.API_URL, {
-      method: 'POST',
-      body: JSON.stringify({ token: estado.token, accion, ...datos }), // text/plain: sin preflight CORS
-    });
-    const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'Error del servidor');
-    return j.data;
+    return (await pedir({ accion, ...datos }, accion === 'cerrar' ? 60 : 25)).data;
+  }
+  // Pide la jornada mandando la "firma" de lo que ya tiene: si nada cambió, el servidor responde corto.
+  async function apiJornada() {
+    if (DEMO) return { data: await demoApi('jornada', {}) };
+    return pedir({ accion: 'jornada', refrescar: true, firma: estado.data ? estado.firma : undefined });
   }
 
   /* ---------- MODO DEMO ---------- */
@@ -134,60 +169,158 @@
     const btn = $('#btnEntrar');
     btn.disabled = true; btn.textContent = 'Verificando…'; $('#loginError').textContent = '';
     estado.token = $('#clave').value.trim();
+    const errUrl = !DEMO && (!/^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/.test(CFG.API_URL)
+      ? 'La URL de config.js está mal: debe ser la de la app web y terminar en /exec' : '');
+    if (errUrl) { $('#loginError').textContent = errUrl; btn.disabled = false; btn.textContent = 'Entrar'; return; }
     try {
       await api('ping');
       guardar('token', estado.token);
       iniciarApp();
     } catch (err) {
-      $('#loginError').textContent = err.message === 'Clave incorrecta' ? 'Clave incorrecta' : 'No se pudo conectar. Revisa el internet.';
+      $('#loginError').textContent = err.message === 'Clave incorrecta' ? 'Clave incorrecta'
+        : err.message === 'SERVIDOR_RARO' ? 'El servidor no respondió bien: revisa que la app web esté implementada con acceso "Cualquier usuario".'
+        : err.servidor ? 'El servidor dice: ' + err.message
+        : navigator.onLine === false ? 'No hay internet.' : 'No se pudo conectar. Revisa el internet; si está bien, revisa la URL de config.js.';
     } finally {
       btn.disabled = false; btn.textContent = 'Entrar';
     }
   });
   $('#btnSalir').addEventListener('click', () => {
     if (!confirm('¿Cerrar sesión en este dispositivo?')) return;
-    guardar('token', null); estado.token = null; clearInterval(estado.timer); mostrarLogin();
+    guardar('token', null); estado.token = null; detenerApp(); mostrarLogin();
   });
 
   /* ---------- APP ---------- */
+  // Se actualiza sola: cada 10 s con la app a la vista y cada 30 s en segundo plano
+  // (así suena aunque la ventana esté tapada). Si falla, reintenta en 5, 10, 20 y 30 s.
+  const SEG_VISIBLE = Math.min(CFG.refrescoSeg || 10, 10);
+  const SEG_OCULTA = 30;
+
   function iniciarApp() {
     $('#login').hidden = true;
     $('#app').hidden = false;
     $('#demoBanner').hidden = !DEMO;
     pintarSonido();
+    estado.activa = true;
+    abrirConUltimo();
     cargar(true);
-    clearInterval(estado.timer);
-    estado.timer = setInterval(() => { if (!document.hidden) cargar(false); }, (CFG.refrescoSeg || 30) * 1000);
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && estado.token) cargar(false); });
+  // Abre al instante con lo último que se vio en este equipo mientras llega lo nuevo
+  function abrirConUltimo() {
+    if (DEMO || estado.data) return;
+    try {
+      const u = JSON.parse(leer('ultimo') || 'null');
+      if (!u || !u.data || !Array.isArray(u.data.pagos)) return;
+      estado.data = u.data; estado.firma = u.firma;
+      estado.conocidos = new Set(u.data.pagos.map(p => p.id)); // lo que llegó con la app cerrada sí avisa
+      pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
+      ponerEstado('actualizando');
+    } catch (e) {}
+  }
+  function recordar() {
+    if (!DEMO && estado.data) guardar('ultimo', JSON.stringify({ firma: estado.firma, data: estado.data }));
+  }
+  function detenerApp() {
+    estado.activa = false;
+    clearTimeout(estado.timer);
+    estado.data = null; estado.firma = null; estado.conocidos = null;
+    guardar('ultimo', null);
+  }
+  function programar(seg) {
+    clearTimeout(estado.timer);
+    if (estado.activa) estado.timer = setTimeout(() => cargar(false), seg * 1000);
+  }
+
+  // Al volver a la app, al recuperar el internet o al despertar el celular → actualiza YA
+  function alVolver() {
+    if (!estado.activa) return;
+    quitarAvisoTitulo();
+    try { if (audio && audio.state !== 'running') audio.resume(); } catch (e) {}
+    cargar(false, true);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) alVolver(); });
+  window.addEventListener('focus', alVolver);
+  window.addEventListener('online', () => { if (estado.activa) { fallos = 0; cargar(false); } }); // volvió el internet: sin esperar
+  window.addEventListener('pageshow', e => { if (e.persisted) alVolver(); });
+  window.addEventListener('offline', () => { if (estado.activa) ponerEstado('offline'); });
+  // Vigilante: si por cualquier motivo el ciclo se frenó, lo revive solo
+  setInterval(() => {
+    if (estado.activa && !cargando && Date.now() - (estado.ultimoIntento || 0) > (SEG_OCULTA + 30) * 1000) cargar(false);
+  }, 15000);
 
   // manual = el usuario tocó ↻ (muestra el giro). Siempre se le pide al servidor revisar el correo:
-  // el servidor limita esas revisiones a una cada 20 s.
-  let cargando = false;
-  async function cargar(manual) {
-    if (cargando && !manual) return;
-    cargando = true;
-    const b = $('#btnRefrescar'); if (manual) b.classList.add('girando');
+  // el servidor limita esas revisiones a una cada 15 s y responde "sin cambios" si no hay nada nuevo.
+  let cargando = false, otraVez = false, fallos = 0;
+  async function cargar(manual, alVolverApp) {
+    const b = $('#btnRefrescar');
+    if (alVolverApp && Date.now() - (estado.ultimoIntento || 0) < 4000) return;
+    // Si ya hay una consulta en camino, se repite apenas termine (no se lanzan dos a la vez)
+    if (cargando) { if (manual) b.classList.add('girando'); otraVez = true; return; }
+    cargando = true; otraVez = false;
+    estado.ultimoIntento = Date.now();
+    if (manual) b.classList.add('girando');
     try {
-      const data = await api('jornada', { refrescar: true });
-      detectarNuevos(data);
-      estado.data = data;
-      pintarResumen();
-      if (estado.vista === 'pagos') pintarPagos();
-      ponerEstado('vivo');
+      const r = await apiJornada();
+      if (!r.sinCambios) {
+        detectarNuevos(r.data);
+        estado.data = r.data;
+        recordar();
+        pintarResumen();
+        if (estado.vista === 'pagos') pintarPagos();
+      }
+      fallos = 0;
+      aviso('servidor', '');
+      ponerEstado(revisarLatido(r.rev) ? 'atrasado' : 'vivo');
     } catch (err) {
-      if (err.message === 'Clave incorrecta') { guardar('token', null); return mostrarLogin(); }
-      ponerEstado('error');
+      if (err.message === 'Clave incorrecta') { detenerApp(); guardar('token', null); mostrarLogin(); return; }
+      fallos++;
+      if (err.servidor && fallos >= 2) aviso('servidor', err.message === 'SERVIDOR_RARO'
+        ? '<b>⚠️ El servidor no está respondiendo bien</b>Puede que haya que volver a darle permisos en Apps Script (correr diagnostico). Avísale a quien instaló la app.'
+        : `<b>⚠️ El servidor dice: ${esc(err.message)}</b>Avísale a quien instaló la app.`);
+      ponerEstado(navigator.onLine === false ? 'offline' : fallos >= 3 ? 'error' : 'reconectando');
     } finally {
       cargando = false;
       b.classList.remove('girando');
+      programar(otraVez ? 0.3 : fallos ? Math.min(30, 5 * 2 ** (fallos - 1)) : (document.hidden ? SEG_OCULTA : SEG_VISIBLE));
     }
+  }
+
+  // Avisos en pantalla (el más importante primero) en vez de quedarse callada si algo falla
+  const avisos = {};
+  function aviso(clave, html) {
+    avisos[clave] = html || '';
+    const txt = avisos.version || avisos.servidor || avisos.latido || '';
+    let el = $('#alertaServidor');
+    if (!el && txt) {
+      el = document.createElement('div'); el.id = 'alertaServidor'; el.className = 'alerta';
+      $('#alertaRevisar').parentNode.insertBefore(el, $('#alertaRevisar'));
+    }
+    if (el) { el.hidden = !txt; if (txt) el.innerHTML = txt; }
+  }
+  // El servidor dice hace cuántos segundos revisó bien el correo. Si pasan más de 5 min
+  // (permiso de Gmail caído, cuota agotada…), se avisa.
+  function revisarLatido(rev) {
+    const atrasado = typeof rev === 'number' && rev > 300;
+    aviso('latido', atrasado && `<b>⚠️ El correo del banco no se revisa hace ${Math.round(rev / 60)} min</b>Puede que algunos pagos por QR no estén apareciendo. Avísale a quien instaló la app.`);
+    return atrasado;
+  }
+  // Si el servidor quedó en una versión vieja (se pegó el código pero no se hizo "Nueva versión")
+  function revisarVersion(v) {
+    if (DEMO) return;
+    const vieja = !v || v < VERSION_APP;
+    aviso('version', vieja && `<b>⚠️ El servidor está en una versión vieja (v${v || '5 o anterior'})</b>En Apps Script: Implementar → Gestionar implementaciones → ✏️ → Nueva versión.`);
   }
 
   function ponerEstado(tipo) {
     const el = $('#estado');
     el.className = 'estado ' + tipo;
-    $('#estadoTxt').textContent = tipo === 'vivo' ? 'En vivo · ' + hora(new Date()) : 'Sin conexión';
+    $('#estadoTxt').textContent =
+      tipo === 'vivo' ? 'En vivo · ' + hora(new Date()) :
+      tipo === 'reconectando' ? 'Reconectando…' :
+      tipo === 'actualizando' ? 'Actualizando…' :
+      tipo === 'atrasado' ? 'Correo atrasado' :
+      tipo === 'offline' ? 'Sin internet' : 'Sin conexión · reintentando';
+    el.title = tipo === 'vivo' ? 'Se actualiza sola cada pocos segundos' : 'Se reconecta sola apenas vuelva la conexión';
   }
 
   function detectarNuevos(data) {
@@ -195,7 +328,7 @@
     if (estado.conocidos) {
       const nuevos = data.pagos.filter(p => !estado.conocidos.has(p.id) && p.origen !== 'manual');
       nuevos.slice(0, 3).forEach(p => toastPago(p));
-      if (nuevos.length) { sonar(); estado.nuevosIds = new Set(nuevos.map(p => p.id)); $('#total').classList.remove('salto'); void $('#total').offsetWidth; $('#total').classList.add('salto'); }
+      if (nuevos.length) { sonar(); if (document.hidden) { avisoTitulo(nuevos.length); notificar(nuevos); } estado.nuevosIds = new Set(nuevos.map(p => p.id)); $('#total').classList.remove('salto'); void $('#total').offsetWidth; $('#total').classList.add('salto'); }
     }
     estado.conocidos = ids;
   }
@@ -215,7 +348,7 @@
     $('#cNequi').textContent = plural(d.cantidades.Nequi || 0, 'pago', 'pagos');
     const r = d.porRevisar || 0;
     $('#alertaRevisar').hidden = !r;
-    if (r) $('#alertaRevisar').innerHTML = `<b>⚠️ ${plural(r, 'correo del banco no se pudo leer', 'correos del banco no se pudieron leer')}</b>Búscalos en el Gmail con la etiqueta <i>PagoRevisar</i> y, si es un pago, regístralo a mano.`;
+    if (r) $('#alertaRevisar').innerHTML = `<b>⚠️ ${plural(r, 'aviso del banco necesita', 'avisos del banco necesitan')} revisión</b>Ábrelos en la hoja de Google, pestaña <i>Revisar</i>. Si es un pago, regístralo a mano aquí y escribe "listo" en la columna Resuelto.`;
   }
 
   function pintarPagos() {
@@ -332,6 +465,12 @@
   $('#btnGuardar').addEventListener('click', async () => {
     const monto = montoActual();
     if (!monto) return toast('Escribe el monto');
+    // Un cero de más es el error más común: los montos grandes se confirman
+    if (monto >= 1000000) {
+      const t = `¿Seguro? Vas a registrar ${cop(monto)} (más de un millón).`;
+      const si = typeof confirmar === 'function' ? await confirmar(t, 'Sí, registrar') : window.confirm(t);
+      if (!si) return;
+    }
     const btn = $('#btnGuardar'); btn.disabled = true;
     try {
       estado.data = await api('agregar', { medio: medioManual, monto, detalle: $('#inDetalle').value.trim() });
@@ -385,6 +524,30 @@
   });
   $('#btnImprimir').addEventListener('click', () => window.print());
 
+  /* ---------- avisos con la app en segundo plano ---------- */
+  const TITULO = document.title;
+  let sinVer = 0;
+  function avisoTitulo(n) { sinVer += n; document.title = `(${sinVer}) Nuevo pago · ${TITULO}`; }
+  function quitarAvisoTitulo() { sinVer = 0; document.title = TITULO; }
+  // Notificación del computador (Windows/Mac) si la ventana está tapada o minimizada
+  function notificar(nuevos) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      nuevos.slice(0, 3).forEach(p => {
+        const n = new Notification(`Llegó ${cop(p.monto)} por ${p.medio}`, { body: p.detalle || CFG.negocio || '', icon: 'assets/icono-192.png', tag: String(p.id) });
+        n.onclick = () => { try { window.focus(); } catch (e) {} n.close(); };
+      });
+    } catch (e) {}
+  }
+  // En el PC (no en celular/tablet), el primer clic pide permiso para esas notificaciones
+  document.addEventListener('click', () => {
+    try {
+      if (DEMO || !('Notification' in window) || Notification.permission !== 'default') return;
+      if (window.matchMedia && matchMedia('(pointer: coarse)').matches) return;
+      Notification.requestPermission();
+    } catch (e) {}
+  }, { once: true });
+
   /* ---------- toasts y sonido ---------- */
   function toast(msg) {
     const t = document.createElement('div');
@@ -427,8 +590,8 @@
   });
   // iOS/Chrome exigen un toque antes de permitir sonido
   document.addEventListener('pointerdown', () => {
-    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
-  }, { once: true });
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch (e) {}
+  });
 
   /* ---------- arranque ---------- */
   if (DEMO) { estado.token = 'demo'; iniciarApp(); }
