@@ -3,6 +3,8 @@
    ========================================================= */
 (() => {
   const VERSION_APP = 7; // el servidor (Code.gs) debe ser de esta versión o mayor
+  // App v7.1: avisa si un celular receptor de SMS (MacroDroid) deja de reportar. Con un
+  // servidor 7.0 simplemente no muestra ese aviso.
   const CFG = window.APP_CONFIG || {};
   CFG.API_URL = String(CFG.API_URL || '').trim();
   const DEMO = !CFG.API_URL;
@@ -270,6 +272,7 @@
       }
       fallos = 0;
       aviso('servidor', '');
+      revisarReceptores(r.rec, r.recLim);
       ponerEstado(revisarLatido(r.rev) ? 'atrasado' : 'vivo');
     } catch (err) {
       if (err.message === 'Clave incorrecta') { detenerApp(); guardar('token', null); mostrarLogin(); return; }
@@ -289,7 +292,7 @@
   const avisos = {};
   function aviso(clave, html) {
     avisos[clave] = html || '';
-    const txt = avisos.version || avisos.servidor || avisos.latido || '';
+    const txt = avisos.version || avisos.servidor || [avisos.latido, avisos.receptor].filter(Boolean).join('<br><br>') || '';
     let el = $('#alertaServidor');
     if (!el && txt) {
       el = document.createElement('div'); el.id = 'alertaServidor'; el.className = 'alerta';
@@ -303,6 +306,18 @@
     const atrasado = typeof rev === 'number' && rev > 300;
     aviso('latido', atrasado && `<b>⚠️ El correo del banco no se revisa hace ${Math.round(rev / 60)} min</b>Puede que algunos pagos por QR no estén apareciendo. Avísale a quien instaló la app.`);
     return atrasado;
+  }
+  // Celulares receptores (MacroDroid): cada uno manda un latido por minuto. Si uno pasa del
+  // límite (3 min) sin reportar, se avisa; si son todos, los pagos de Nequi pueden no estar llegando.
+  function haceTxt(s) { return s < 3600 ? Math.max(1, Math.round(s / 60)) + ' min' : Math.round(s / 3600) + ' h'; }
+  function revisarReceptores(rec, lim) {
+    if (!Array.isArray(rec) || !rec.length) { aviso('receptor', ''); return; }
+    const caidos = rec.filter(x => x && typeof x.h === 'number' && x.h > (lim || 180));
+    if (!caidos.length) { aviso('receptor', ''); return; }
+    const nombres = caidos.map(x => `${esc(x.e)} (hace ${haceTxt(x.h)})`).join(', ');
+    aviso('receptor', caidos.length === rec.length
+      ? `<b>⚠️ Ningún celular receptor está reportando: ${nombres}</b>Los pagos de Nequi pueden no estar apareciendo. Revisen que el celular esté prendido, cargando y con internet, y verifiquen los pagos en sus mensajes.`
+      : `<b>⚠️ No reporta el celular de ${nombres}</b>Los otros celulares siguen recibiendo los pagos de Nequi. Revisen que esté prendido y con internet.`);
   }
   // Si el servidor quedó en una versión vieja (se pegó el código pero no se hizo "Nueva versión")
   function revisarVersion(v) {
