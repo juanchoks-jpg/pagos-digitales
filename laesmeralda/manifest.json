@@ -1,0 +1,12 @@
+{
+  "name": "La Esmeralda · Pagos",
+  "short_name": "La Esmeralda",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F3F8F2",
+  "theme_color": "#39AA36",
+  "icons": [
+    { "src": "assets/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
