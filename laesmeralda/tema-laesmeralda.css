@@ -1,0 +1,291 @@
+/* Fuentes incluidas en la app (no dependen de internet) */
+@font-face { font-family: 'Oranienbaum'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/oranienbaum-400.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 800; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
+
+/* =========================================================
+   TEMA LA ESMERALDA — Cacharrería y Cristalería
+   Verde esmeralda + facetas de cristal + destellos.
+   Modo claro (por defecto) y modo oscuro (html[data-tema="oscuro"]).
+   ========================================================= */
+[data-marca="laesmeralda"] {
+  --primario: #39AA36;
+  --primario-2: #237A22;
+  --secundario: #2C8F2A;
+  --secundario-2: #237A22;
+  --acento: #8FE08A;
+  --fondo: #F3F8F2;
+  --card: #FFFFFF;
+  --texto: #14241A;
+  --suave: #587060;
+  --borde: #DCE9DA;
+  --qr: #39AA36;
+  --nequi: #CA0F7F;
+  /* superficies propias del tema */
+  --sup: #EDF5EC;
+  --sup-hover: #F3F9F2;
+  --chip: #FFFFFF;
+  --barra: rgba(255, 255, 255, .92);
+  --linea: rgba(57, 170, 54, .045);
+  --sombra: rgba(35, 122, 34, .16);
+  color-scheme: light;
+}
+[data-tema="oscuro"] [data-marca="laesmeralda"] {
+  --primario: #3FB83C;
+  --primario-2: #1F6E1E;
+  --secundario: #46C043;
+  --secundario-2: #7BDD77;
+  --acento: #8FE08A;
+  --fondo: #0B140E;
+  --card: #121E16;
+  --texto: #E4F1E4;
+  --suave: #93AA97;
+  --borde: #22362A;
+  --qr: #2F9E2D;
+  --nequi: #C2177C;
+  --sup: #18271D;
+  --sup-hover: #16261B;
+  --chip: #121E16;
+  --barra: rgba(13, 23, 16, .9);
+  --linea: rgba(143, 224, 138, .035);
+  --sombra: rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+
+/* Cambio de tema suave */
+.cambiando-tema *, .cambiando-tema *::before, .cambiando-tema *::after {
+  transition: background-color .4s ease, color .4s ease, border-color .4s ease, box-shadow .4s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-marca="laesmeralda"] *, [data-marca="laesmeralda"] *::before, [data-marca="laesmeralda"] *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Fondo: brillo verde + rejilla de facetas muy suave ---------- */
+body[data-marca="laesmeralda"] {
+  background-color: var(--fondo);
+  background-image:
+    radial-gradient(900px 480px at 0% -10%, rgba(57, 170, 54, .14), transparent 60%),
+    radial-gradient(700px 520px at 110% 0%, rgba(143, 224, 138, .16), transparent 60%),
+    repeating-linear-gradient(60deg, var(--linea) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(-60deg, var(--linea) 0 1px, transparent 1px 36px);
+  background-attachment: fixed;
+}
+[data-tema="oscuro"] body[data-marca="laesmeralda"] {
+  background-image:
+    radial-gradient(900px 480px at 0% -10%, rgba(57, 170, 54, .16), transparent 60%),
+    radial-gradient(700px 520px at 110% 0%, rgba(57, 170, 54, .08), transparent 60%),
+    repeating-linear-gradient(60deg, var(--linea) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(-60deg, var(--linea) 0 1px, transparent 1px 36px);
+}
+
+/* ---------- Piezas base que venían con colores fijos ---------- */
+[data-marca="laesmeralda"] .icon-btn:hover { background: var(--sup); color: var(--texto); }
+[data-marca="laesmeralda"] .chip { background: var(--chip); border-color: var(--borde); color: var(--suave); }
+[data-marca="laesmeralda"] .chip.on { background: var(--primario); border-color: var(--primario); color: #FFFFFF; }
+[data-marca="laesmeralda"] .tabs { background: var(--sup); }
+[data-marca="laesmeralda"] .tab.on { background: var(--card); color: var(--texto); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+[data-marca="laesmeralda"] .pago:hover { background: var(--sup-hover); }
+[data-marca="laesmeralda"] .badge { background: var(--sup); color: var(--suave); }
+[data-marca="laesmeralda"] .badge.auto { background: rgba(57, 170, 54, .14); color: var(--secundario-2); }
+[data-marca="laesmeralda"] .btn-claro,
+[data-marca="laesmeralda"] .resumen-hist div,
+[data-marca="laesmeralda"] .preview,
+[data-marca="laesmeralda"] .ticket .filas { background: var(--sup); color: var(--texto); }
+[data-marca="laesmeralda"] .preview .fila.total,
+[data-marca="laesmeralda"] .ticket .fila.total { border-top-color: var(--borde); }
+[data-marca="laesmeralda"] .hoja { background: var(--card); color: var(--texto); }
+[data-marca="laesmeralda"] .input,
+[data-marca="laesmeralda"] .login-card input { background: var(--card); color: var(--texto); border-color: var(--borde); }
+[data-marca="laesmeralda"] .input:focus,
+[data-marca="laesmeralda"] .login-card input:focus,
+[data-marca="laesmeralda"] .monto-input:focus-within { border-color: var(--primario); }
+[data-marca="laesmeralda"] .monto-input { border-color: var(--borde); }
+[data-marca="laesmeralda"] .monto-input input { color: var(--texto); font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 50px; letter-spacing: .5px; }
+[data-marca="laesmeralda"] .bottom-bar { background: var(--barra); border-top-color: var(--borde); }
+[data-marca="laesmeralda"] .toast.pago-toast { background: var(--card); color: var(--texto); border-left-color: var(--primario); }
+[data-marca="laesmeralda"] .pago-borrar { color: var(--suave); }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .pago-borrar:hover { background: rgba(211, 47, 47, .16); color: #FF8A80; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .demo-banner { background: #2A2410; color: #F2D27A; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .alerta { background: #2A2410; color: #F2D27A; border-color: #4A3F17; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .modal { background: rgba(3, 8, 5, .62); }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .login-error { color: #FF8A80; }
+
+/* ---------- Login ---------- */
+[data-marca="laesmeralda"] .login {
+  background:
+    radial-gradient(800px 420px at 50% 0%, rgba(57, 170, 54, .22), transparent 65%),
+    repeating-linear-gradient(60deg, var(--linea) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(-60deg, var(--linea) 0 1px, transparent 1px 36px),
+    var(--fondo);
+}
+[data-marca="laesmeralda"] .login-card { background: var(--card); border: 1px solid var(--borde); box-shadow: 0 24px 60px var(--sombra); }
+[data-marca="laesmeralda"] .login-logo { width: 250px; max-width: 86%; }
+[data-marca="laesmeralda"] .login-card h1 { font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 36px; color: var(--primario); }
+
+/* ---------- Barra superior ---------- */
+[data-marca="laesmeralda"] .topbar {
+  background: linear-gradient(90deg, #3DAE3A, #2C8F2A);
+  border-bottom: 0;
+}
+/* Línea de destello, como los rayos de luz del logo */
+[data-marca="laesmeralda"] .topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .85) 50%, transparent 100%);
+}
+[data-tema="oscuro"] [data-marca="laesmeralda"] .topbar { background: var(--barra); }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .topbar::after { background: linear-gradient(90deg, transparent 0%, rgba(143, 224, 138, .65) 50%, transparent 100%); }
+[data-marca="laesmeralda"] .topbar .logo { height: 48px; border-radius: 14px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 6px 16px rgba(0, 0, 0, .22); }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .topbar .logo { box-shadow: 0 0 0 1px rgba(143, 224, 138, .35), 0 6px 16px rgba(0, 0, 0, .4); }
+[data-marca="laesmeralda"] .marca-nombre { display: block; font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 30px; line-height: 1; color: #FFFFFF; letter-spacing: .3px; }
+[data-marca="laesmeralda"] .marca-nombre small { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .3px; margin-top: 3px; color: #E1F8DD; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .marca-nombre { color: #E4F1E4; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .marca-nombre small { color: #8FE08A; }
+[data-marca="laesmeralda"] .topbar .icon-btn { color: #EAFBE7; }
+[data-marca="laesmeralda"] .topbar .icon-btn:hover { background: rgba(255, 255, 255, .16); color: #FFFFFF; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .topbar .icon-btn { color: var(--suave); }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .topbar .icon-btn:hover { background: var(--sup); color: var(--texto); }
+[data-marca="laesmeralda"] .estado { background: rgba(255, 255, 255, .16); color: #FFFFFF; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .estado { background: var(--sup); color: var(--suave); }
+[data-marca="laesmeralda"] .estado.vivo .dot { background: #B8F5B2; }
+
+/* Botón sol / luna */
+[data-marca="laesmeralda"] #btnTema .ico-sol { display: none; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] #btnTema .ico-sol { display: block; color: #F5C542; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] #btnTema .ico-luna { display: none; }
+[data-marca="laesmeralda"] #btnTema svg { transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+[data-marca="laesmeralda"] #btnTema:active svg { transform: rotate(-40deg) scale(.85); }
+
+/* ---------- Total: tarjeta de esmeralda tallada ---------- */
+[data-marca="laesmeralda"] .total-card {
+  background:
+    radial-gradient(280px 220px at 84% 22%, rgba(255, 255, 255, .26), transparent 70%),
+    linear-gradient(135deg, #46B943 0%, #2C8F2A 48%, #1B5F1B 100%);
+  box-shadow: 0 18px 40px var(--sombra), inset 0 1px 0 rgba(255, 255, 255, .35);
+  min-height: 200px;
+}
+[data-tema="oscuro"] [data-marca="laesmeralda"] .total-card {
+  background:
+    radial-gradient(280px 220px at 84% 22%, rgba(143, 224, 138, .18), transparent 70%),
+    linear-gradient(135deg, #24802A 0%, #145A1B 50%, #0A2C10 100%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .5), 0 0 0 1px rgba(143, 224, 138, .16), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+/* Facetas: planos de luz en ángulo, como un cristal cortado */
+[data-marca="laesmeralda"] .total-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 0 54%, rgba(255, 255, 255, .09) 54% 68%, transparent 68%),
+    linear-gradient(62deg, transparent 0 64%, rgba(255, 255, 255, .06) 64% 82%, transparent 82%),
+    linear-gradient(158deg, rgba(255, 255, 255, .12) 0 16%, transparent 16%);
+}
+/* Brillo que cruza la tarjeta de vez en cuando */
+[data-marca="laesmeralda"] .total-card::after {
+  content: ""; position: absolute; top: -40%; bottom: -40%; width: 38%; left: -60%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .22), transparent);
+  transform: skewX(-18deg);
+  animation: brillo 7s ease-in-out 1.2s infinite;
+}
+@keyframes brillo { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+[data-marca="laesmeralda"] .brasas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+[data-marca="laesmeralda"] .total-label { position: relative; z-index: 1; text-transform: none; letter-spacing: .2px; font-size: 14px; color: #E1F8DD; opacity: 1; }
+[data-marca="laesmeralda"] .total-label::before { content: "✦ "; color: #FFFFFF; }
+[data-marca="laesmeralda"] #total {
+  position: relative; z-index: 1; font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 88px; line-height: .95;
+  letter-spacing: .5px; margin: 10px 0 6px; color: #FFFFFF; text-shadow: 0 2px 18px rgba(0, 0, 0, .18); white-space: nowrap;
+}
+[data-marca="laesmeralda"] .total-sub { position: relative; z-index: 1; color: #E1F8DD; opacity: 1; }
+[data-marca="laesmeralda"] .total-simbolo { opacity: .2; width: 180px; right: -24px; bottom: -36px; }
+
+/* ---------- Tarjetas QR / Nequi: cristal ---------- */
+[data-marca="laesmeralda"] .medio-card {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, var(--card), var(--sup-hover));
+  border: 1px solid var(--borde);
+  box-shadow: 0 8px 22px rgba(35, 122, 34, .07);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+[data-tema="oscuro"] [data-marca="laesmeralda"] .medio-card { background: linear-gradient(180deg, #15231A, #111C15); box-shadow: none; }
+[data-marca="laesmeralda"] .medio-card::before {
+  content: ""; position: absolute; top: 0; right: 0; width: 56px; height: 56px; pointer-events: none;
+  background: linear-gradient(135deg, transparent 50%, rgba(57, 170, 54, .055) 50%);
+}
+[data-tema="oscuro"] [data-marca="laesmeralda"] .medio-card::before { background: linear-gradient(135deg, transparent 50%, rgba(143, 224, 138, .05) 50%); }
+[data-marca="laesmeralda"] .medio-card:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(35, 122, 34, .13); }
+[data-marca="laesmeralda"] .medio-card.qr .medio-ico { background: linear-gradient(135deg, #46B943, #237A22); }
+[data-marca="laesmeralda"] .medio-card.nequi .medio-ico { background: linear-gradient(135deg, #E0218F, #A80A67); }
+[data-marca="laesmeralda"] .medio-total { font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 40px; letter-spacing: .3px; line-height: 1; margin-top: 6px; }
+
+/* ---------- Botones ---------- */
+[data-marca="laesmeralda"] .btn-primario { background: linear-gradient(135deg, #46B943, #237A22); color: #FFFFFF; box-shadow: 0 8px 20px rgba(35, 122, 34, .32); }
+[data-marca="laesmeralda"] .btn-secundario { background: #E3F6E0; color: #1B5F1B; box-shadow: inset 0 0 0 1.5px #BFE6BA; }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .btn-secundario { background: rgba(63, 184, 60, .14); color: #9BE897; box-shadow: inset 0 0 0 1.5px rgba(63, 184, 60, .35); }
+[data-marca="laesmeralda"] .btn:hover { transform: translateY(-1px); }
+a.btn { display: block; text-align: center; text-decoration: none; }
+
+/* ---------- Lista ---------- */
+[data-marca="laesmeralda"] .lista-card { background: var(--card); border: 1px solid var(--borde); box-shadow: 0 10px 30px rgba(35, 122, 34, .06); }
+[data-tema="oscuro"] [data-marca="laesmeralda"] .lista-card { box-shadow: none; }
+[data-marca="laesmeralda"] .lista-head { border-bottom-color: var(--borde); }
+[data-marca="laesmeralda"] .pago-ico.QR { background: linear-gradient(135deg, #46B943, #237A22); }
+[data-marca="laesmeralda"] .pago-ico.Nequi { background: linear-gradient(135deg, #E0218F, #A80A67); }
+[data-marca="laesmeralda"] .pago-monto { font-weight: 800; font-size: 17px; color: var(--secundario-2); }
+[data-marca="laesmeralda"] .pago.entra { animation: entra .55s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes entra { from { opacity: 0; transform: translateY(14px); } }
+[data-marca="laesmeralda"] .pago.nuevo { animation: nuevo-e 2.6s ease both; }
+@keyframes nuevo-e {
+  0% { opacity: 0; transform: translateY(-16px); background: rgba(143, 224, 138, .4); box-shadow: inset 0 0 0 2px rgba(57, 170, 54, .55); }
+  15% { opacity: 1; transform: none; }
+  100% { background: transparent; box-shadow: none; }
+}
+[data-marca="laesmeralda"] .vacio img { filter: none; opacity: .45; }
+[data-marca="laesmeralda"] .cierre-item { border-bottom-color: var(--borde); }
+
+/* ---------- Historial ---------- */
+[data-marca="laesmeralda"] .resumen-hist b { font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 32px; color: var(--primario); }
+[data-marca="laesmeralda"] .cierre-fecha { background: rgba(57, 170, 54, .12); color: var(--primario); }
+[data-marca="laesmeralda"] .cierre-total { font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 28px; }
+
+/* ---------- Modales y ticket ---------- */
+[data-marca="laesmeralda"] .modal { backdrop-filter: blur(3px); }
+[data-marca="laesmeralda"] .hoja-chica { max-width: 380px; }
+[data-marca="laesmeralda"] .hoja-chica h2 { font-size: 18px; line-height: 1.4; margin-bottom: 18px; }
+.conf-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+[data-marca="laesmeralda"] .preview .fila.total span:last-child { font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 32px; color: var(--primario); }
+[data-marca="laesmeralda"] .ticket {
+  background: #FFFFFF; color: #14241A; border: 1px solid #DCE9DA; border-radius: 16px; padding: 22px 18px 24px;
+  animation: imprime .7s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes imprime { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+[data-marca="laesmeralda"] .ticket img { width: 200px; }
+[data-marca="laesmeralda"] .ticket .t-titulo { font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 28px; color: #2C8F2A; }
+[data-marca="laesmeralda"] .ticket .t-fecha { color: #587060; }
+[data-marca="laesmeralda"] .ticket .filas { background: #EDF5EC; color: #14241A; }
+[data-marca="laesmeralda"] .ticket .fila.total { border-top-color: #C9DCC6; }
+[data-marca="laesmeralda"] .ticket .fila.total span:last-child { font-family: 'Oranienbaum', serif; font-weight: 400; font-size: 36px; color: #2C8F2A; }
+[data-marca="laesmeralda"] .ticket .check { background: #39AA36; animation: pop .5s .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes pop { from { transform: scale(0); } }
+
+/* ---------- Avisos y destellos ---------- */
+.chispas { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+.chispas span { position: absolute; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 680px) {
+  [data-marca="laesmeralda"] #total { font-size: 72px; }
+  [data-marca="laesmeralda"] .marca-nombre { font-size: 24px; white-space: nowrap; }
+  [data-marca="laesmeralda"] .marca-nombre small { display: none; }
+  [data-marca="laesmeralda"] .topbar .logo { height: 36px; border-radius: 11px; }
+  [data-marca="laesmeralda"] .top-acciones { gap: 0; }
+  [data-marca="laesmeralda"] .topbar .icon-btn { width: 34px; height: 38px; }
+  [data-marca="laesmeralda"] .medio-total { font-size: 34px; }
+}
+@media (max-width: 350px) {
+  [data-marca="laesmeralda"] .marca-nombre { font-size: 20px; }
+}
+
+/* ---------- Impresión: el ticket siempre en claro ---------- */
+@media print {
+  [data-marca="laesmeralda"] .ticket { border: 0; animation: none; }
+}
