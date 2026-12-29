@@ -5,7 +5,7 @@
   const VERSION_APP = 7; // el servidor (Code.gs) debe ser de esta versión o mayor
   // App v7.1: avisa si un celular receptor de SMS (MacroDroid) deja de reportar. Con un
   // servidor 7.0 simplemente no muestra ese aviso.
-  // App v7.6: dice en voz alta el pago, y los avisos dudosos del banco se resuelven aquí mismo
+  // App v7.6: Sam avisa en voz alta quién pagó (sin el monto), y los avisos dudosos del banco se resuelven aquí mismo
   // (necesita el servidor 7.6; con uno anterior sigue saliendo el letrero de siempre).
   const CFG = window.APP_CONFIG || {};
   CFG.API_URL = String(CFG.API_URL || '').trim();
@@ -689,11 +689,20 @@
       });
     } catch (e) {}
   }
-  // Dice el pago en voz alta: el monto y solo el primer nombre (lo oye todo el que esté en el local)
+  /* Sam, la voz de M.A.X. Es la voz que trae el navegador o el equipo leyendo un texto: no oye ni graba nada.
+     - Nunca dice el monto: lo oiría todo el que esté en el local. Solo el primer nombre.
+     - Por eso siempre manda a mirar la pantalla: el monto se confirma ahí, no de oído.
+     - Solo habla de pagos que ya se sumaron, nunca de los que están por revisar. */
   const hayVoz = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  const VOCES_MUJER = ['Salome', 'Ximena', 'Soledad', 'Jimena', 'Dalia', 'Paloma', 'Google español de Estados Unidos',
+    'Paulina', 'Angelica', 'Sabina', 'Camila', 'Andrea', 'Catalina', 'Elena', 'Elvira', 'Helena', 'Mónica', 'Marisol', 'Laura'];
+  const VOCES_HOMBRE = /Gonzalo|Carlos|Jorge|Juan|Raul|Raúl|Pablo|Diego|Alvaro|Álvaro|Alonso|^Google español$/i;
   function vozEspanol() {
     const v = speechSynthesis.getVoices(), es = v.filter(x => /^es/i.test(x.lang));
-    return { hay: !v.length || es.length > 0, voz: es.find(x => /^es[-_]CO/i.test(x.lang)) || es.find(x => /^es[-_](MX|US|419)/i.test(x.lang)) || es[0] };
+    let voz;
+    for (const n of VOCES_MUJER) if ((voz = es.find(x => x.name.includes(n)))) break;
+    voz = voz || es.find(x => !VOCES_HOMBRE.test(x.name)) || es[0];
+    return { hay: !v.length || es.length > 0, voz };
   }
   function primerNombre(p) {
     const n = String(p.detalle || '').replace(/^(Transferencia|Bre-B|Consignación)\s*·\s*/i, '').trim();
@@ -701,8 +710,9 @@
     return (n.match(/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}/) || [''])[0];
   }
   function fraseVoz(nuevos) {
-    if (nuevos.length > 3) return `Llegaron ${nuevos.length} pagos. En total, ${Math.round(nuevos.reduce((a, p) => a + p.monto, 0))} pesos.`;
-    return nuevos.map(p => { const n = primerNombre(p); return `Pago recibido. ${Math.round(p.monto)} pesos${n ? ', de ' + n : ''}.`; }).join(' ');
+    if (nuevos.length > 3) return `Llegaron ${nuevos.length} pagos. Revise los montos en la pantalla.`;
+    return nuevos.map(p => { const n = primerNombre(p); return `Pago recibido${n ? ' de ' + n : ''}.`; }).join(' ')
+      + (nuevos.length > 1 ? ' Revise los montos en la pantalla.' : ' Revise el monto en la pantalla.');
   }
   function hablar(nuevos, frase) {
     if (estado.sonido !== 'voz' || !hayVoz) return;
@@ -716,7 +726,7 @@
   }
   if (hayVoz) try { speechSynthesis.getVoices(); } catch (e) {} // algunos navegadores las cargan a la segunda
 
-  const SONIDOS = { voz: ['voz', 'Voz y sonido'], si: ['campana', 'Solo sonido'], no: ['silencio', 'En silencio'] };
+  const SONIDOS = { voz: ['voz', 'Sam avisa con voz'], si: ['campana', 'Solo sonido'], no: ['silencio', 'En silencio'] };
   function pintarSonido() {
     const [icono, texto] = SONIDOS[estado.sonido];
     $('#btnSonido').innerHTML = ICONOS[icono];
@@ -727,7 +737,7 @@
     estado.sonido = orden[(orden.indexOf(estado.sonido) + 1) % orden.length];
     guardar('sonido2', estado.sonido);
     if (hayVoz) try { speechSynthesis.cancel(); } catch (e) {}
-    pintarSonido(); toast(SONIDOS[estado.sonido][1]); sonar(); hablar(null, 'Voz activada.');
+    pintarSonido(); toast(SONIDOS[estado.sonido][1]); sonar(); hablar(null, 'Hola, soy Sam. Voy a avisar cuando entre un pago.');
   });
   // iOS/Chrome exigen un toque antes de permitir sonido
   document.addEventListener('pointerdown', () => {
