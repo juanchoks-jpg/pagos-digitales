@@ -7,6 +7,7 @@
   // servidor 7.0 simplemente no muestra ese aviso.
   // App v7.6: Sam avisa en voz alta quién pagó (sin el monto), y los avisos dudosos del banco se resuelven aquí mismo
   // (necesita el servidor 7.6; con uno anterior sigue saliendo el letrero de siempre).
+  // App v7.7: solo aspecto (detalles, total que gira y modo claro / oscuro en tema.js). No cambia nada del servidor.
   const CFG = window.APP_CONFIG || {};
   CFG.API_URL = String(CFG.API_URL || '').trim();
   const DEMO = !CFG.API_URL;
@@ -60,6 +61,7 @@
     borrar: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     campana: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>',
+    ojo: '<svg viewBox="0 0 24 24"><path d="M12 9v4M12 16.8v.2M10.3 4.2 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/></svg>',
     voz: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/></svg>',
     silencio: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H8M10 20a2 2 0 0 0 4 0M4 4l16 16"/></svg>',
   };
@@ -293,8 +295,8 @@
       if (err.message === 'Clave incorrecta') { detenerApp(); guardar('token', null); mostrarLogin(); return; }
       fallos++;
       if (err.servidor && fallos >= 2) aviso('servidor', err.message === 'SERVIDOR_RARO'
-        ? '<b>⚠️ El servidor no está respondiendo bien</b>Puede que haya que volver a darle permisos en Apps Script (correr diagnostico). Avísale a quien instaló la app.'
-        : `<b>⚠️ El servidor dice: ${esc(err.message)}</b>Avísale a quien instaló la app.`);
+        ? '<b>El servidor no está respondiendo bien</b>Puede que haya que volver a darle permisos en Apps Script (correr diagnostico). Avísale a quien instaló la app.'
+        : `<b>El servidor dice: ${esc(err.message)}</b>Avísale a quien instaló la app.`);
       ponerEstado(navigator.onLine === false ? 'offline' : fallos >= 3 ? 'error' : 'reconectando');
     } finally {
       cargando = false;
@@ -313,13 +315,13 @@
       el = document.createElement('div'); el.id = 'alertaServidor'; el.className = 'alerta';
       $('#alertaRevisar').parentNode.insertBefore(el, $('#alertaRevisar'));
     }
-    if (el) { el.hidden = !txt; if (txt) el.innerHTML = txt; }
+    if (el) { el.hidden = !txt; if (txt) el.innerHTML = `${ICONOS.ojo}<div class="alerta-txt">${txt}</div>`; }
   }
   // El servidor dice hace cuántos segundos revisó bien el correo. Si pasan más de 5 min
   // (permiso de Gmail caído, cuota agotada…), se avisa.
   function revisarLatido(rev) {
     const atrasado = typeof rev === 'number' && rev > 300;
-    aviso('latido', atrasado && `<b>⚠️ El correo del banco no se revisa hace ${Math.round(rev / 60)} min</b>Puede que algunos pagos por QR no estén apareciendo. Avísale a quien instaló la app.`);
+    aviso('latido', atrasado && `<b>El correo del banco no se revisa hace ${Math.round(rev / 60)} min</b>Puede que algunos pagos por QR no estén apareciendo. Avísale a quien instaló la app.`);
     return atrasado;
   }
   // Celulares receptores (MacroDroid): cada uno manda un latido por minuto. Si uno pasa del
@@ -331,14 +333,14 @@
     if (!caidos.length) { aviso('receptor', ''); return; }
     const nombres = caidos.map(x => `${esc(x.e)} (hace ${haceTxt(x.h)})`).join(', ');
     aviso('receptor', caidos.length === rec.length
-      ? `<b>⚠️ Ningún celular receptor está reportando: ${nombres}</b>Los pagos de Nequi pueden no estar apareciendo. Revisen que el celular esté prendido, cargando y con internet, y verifiquen los pagos en sus mensajes.`
-      : `<b>⚠️ No reporta el celular de ${nombres}</b>Los otros celulares siguen recibiendo los pagos de Nequi. Revisen que esté prendido y con internet.`);
+      ? `<b>Ningún celular receptor está reportando: ${nombres}</b>Los pagos de Nequi pueden no estar apareciendo. Revisen que el celular esté prendido, cargando y con internet, y verifiquen los pagos en sus mensajes.`
+      : `<b>No reporta el celular de ${nombres}</b>Los otros celulares siguen recibiendo los pagos de Nequi. Revisen que esté prendido y con internet.`);
   }
   // Si el servidor quedó en una versión vieja (se pegó el código pero no se hizo "Nueva versión")
   function revisarVersion(v) {
     if (DEMO) return;
     const vieja = !v || v < VERSION_APP;
-    aviso('version', vieja && `<b>⚠️ El servidor está en una versión vieja (v${v || '5 o anterior'})</b>En Apps Script: Implementar → Gestionar implementaciones → ✏️ → Nueva versión.`);
+    aviso('version', vieja && `<b>El servidor está en una versión vieja (v${v || '5 o anterior'})</b>En Apps Script: Implementar → Gestionar implementaciones → ✏️ → Nueva versión.`);
   }
 
   function ponerEstado(tipo) {
@@ -358,22 +360,44 @@
     if (estado.conocidos) {
       const nuevos = data.pagos.filter(p => !estado.conocidos.has(p.id) && p.origen !== 'manual');
       nuevos.slice(0, 3).forEach(p => toastPago(p));
-      if (nuevos.length) { sonar(); hablar(nuevos); if (document.hidden) { avisoTitulo(nuevos.length); notificar(nuevos); } estado.nuevosIds = new Set(nuevos.map(p => p.id)); $('#total').classList.remove('salto'); void $('#total').offsetWidth; $('#total').classList.add('salto'); }
+      if (nuevos.length) { sonar(); hablar(nuevos); if (document.hidden) { avisoTitulo(nuevos.length); notificar(nuevos); } estado.nuevosIds = new Set(nuevos.map(p => p.id)); }
     }
     estado.conocidos = ids;
   }
 
+  // El total gira como un contador. Las ruedas se cuentan desde la derecha: unidades con unidades, miles con miles.
+  function pintarTotal(n) {
+    const txt = cop(n), el = $('#total'), caja = $('#total .ruedas');
+    if (el.dataset.v === txt) return;
+    const primera = !el.dataset.v;
+    el.dataset.v = txt;
+    $('#total .total-txt').textContent = txt;
+    el.style.setProperty('--esc', txt.length <= 8 ? 1 : txt.length <= 10 ? .88 : txt.length <= 11 ? .79 : .72);
+    while (caja.children.length > txt.length) caja.firstChild.remove();
+    while (caja.children.length < txt.length) caja.prepend(document.createElement('span'));
+    if (!primera) void caja.offsetWidth; // las ruedas nuevas arrancan en 0 y giran
+    [...txt].forEach((c, i) => {
+      const r = caja.children[i], num = c >= '0' && c <= '9';
+      r.className = num ? 'rueda' : 'signo';
+      if (num) r.style.setProperty('--n', c); else r.dataset.c = c;
+    });
+  }
+  function pintarMedio(id, n) {
+    const el = $(id); el.textContent = cop(n);
+    el.classList.toggle('largo', el.textContent.length > 10);
+  }
+
   function pintarResumen() {
     const d = estado.data;
-    $('#total').textContent = cop(d.total);
+    pintarTotal(d.total);
     if (d.cantidad) {
       const primero = d.pagos.map(p => p.fecha).sort()[0];
       $('#totalSub').textContent = `${plural(d.cantidad, 'pago', 'pagos')} · desde las ${hora(fecha(primero))}`;
     } else {
       $('#totalSub').textContent = 'Sin pagos todavía';
     }
-    $('#tQR').textContent = cop(d.totales.QR);
-    $('#tNequi').textContent = cop(d.totales.Nequi);
+    pintarMedio('#tQR', d.totales.QR);
+    pintarMedio('#tNequi', d.totales.Nequi);
     $('#cQR').textContent = plural(d.cantidades.QR || 0, 'pago', 'pagos');
     $('#cNequi').textContent = plural(d.cantidades.Nequi || 0, 'pago', 'pagos');
     pintarRevisar();
@@ -387,10 +411,10 @@
     const clave = r + '|' + desdeApp;
     if (!r || el.dataset.clave === clave) return; // no se repinta igual cada 10 s
     el.dataset.clave = clave;
-    const titulo = `<b>⚠️ ${plural(r, 'aviso del banco necesita', 'avisos del banco necesitan')} revisión</b>`;
-    el.innerHTML = desdeApp
-      ? `${titulo}M.A.X. no ${r === 1 ? 'lo' : 'los'} sumó porque no estaba seguro.<button class="btn btn-aviso" id="btnRevisar">${r === 1 ? 'Ver el aviso' : 'Ver los avisos'}</button>`
-      : `${titulo}Ábrelos en la hoja de Google, pestaña <i>Revisar</i>. Si es un pago, regístralo a mano aquí y escribe "listo" en la columna Resuelto.`;
+    const titulo = `<b>${plural(r, 'aviso del banco necesita', 'avisos del banco necesitan')} revisión</b>`;
+    el.innerHTML = ICONOS.ojo + (desdeApp
+      ? `<div class="alerta-txt">${titulo}M.A.X. no ${r === 1 ? 'lo' : 'los'} sumó porque no estaba seguro.</div><button class="btn btn-aviso" id="btnRevisar">${r === 1 ? 'Ver el aviso' : 'Ver los avisos'}</button>`
+      : `<div class="alerta-txt">${titulo}Ábrelos en la hoja de Google, pestaña <i>Revisar</i>. Si es un pago, regístralo a mano aquí y escribe "listo" en la columna Resuelto.</div>`);
   }
   $('#alertaRevisar').addEventListener('click', e => { if (e.target.closest('#btnRevisar')) abrirRevisar(); });
 
@@ -458,18 +482,21 @@
       $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.png" alt=""><b>${d.pagos.length ? 'Nada con este filtro' : 'Todavía no hay pagos'}</b>Los pagos por QR y Nequi van apareciendo aquí solitos.</div>`;
       return;
     }
-    let html = '', grupoActual = '';
+    let html = '', grupoActual = '', nuevos = 0; // nuevos: cuántos entraron encima, para que los demás bajen ese tanto
     lista.forEach(p => {
       const f = fecha(p.fecha), g = diaLargo(f);
       if (g !== grupoActual) { html += `<div class="grupo">${g}</div>`; grupoActual = g; }
       const auto = p.origen !== 'manual';
-      const nuevo = estado.nuevosIds && estado.nuevosIds.has(p.id) ? ' nuevo' : '';
+      const nuevo = estado.nuevosIds && estado.nuevosIds.has(p.id);
+      if (nuevo) nuevos++;
+      // "Transferencia · Silvia Gomez": el nombre va de primero y el tipo abajo (en el celular no cabían los dos)
+      const [, tipo, quien] = String(p.detalle || '').match(/^(Transferencia|Bre-B)\s*·\s*(.+)$/i) || [null, '', p.detalle || p.medio];
       html += `
-        <div class="pago${nuevo}">
+        <div class="pago${nuevo ? ' nuevo' : nuevos ? ' baja" style="--k:' + nuevos : ''}">
           <div class="pago-ico ${esc(p.medio)}">${ICONOS[p.medio] || ''}</div>
           <div class="pago-info">
-            <div class="pago-nombre">${esc(p.detalle || p.medio)}</div>
-            <div class="pago-meta">${hora(f)} <span class="badge${auto ? ' auto' : ''}">${auto ? '✓ ' : ''}${ORIGEN[p.origen] || esc(p.origen)}</span></div>
+            <div class="pago-nombre" title="${esc(p.detalle || p.medio)}">${esc(quien)}</div>
+            <div class="pago-meta">${hora(f)} <span class="badge${auto ? ' auto' : ''}">${auto ? '✓ ' : ''}${ORIGEN[p.origen] || esc(p.origen)}</span>${tipo ? `<span class="pago-tipo">${esc(tipo)}</span>` : ''}</div>
           </div>
           <div class="pago-monto">+${cop(p.monto)}</div>
           <button class="icon-btn pago-borrar" data-borrar="${esc(p.id)}" title="Eliminar" aria-label="Eliminar">${ICONOS.borrar}</button>
@@ -609,7 +636,8 @@
       ultimoCierre = c;
       const f = fecha(c.cerrado);
       $('#ticket').innerHTML = `
-        <img src="assets/logo.png" alt="${esc(CFG.negocio)}">
+        <img class="solo-claro" src="assets/logo.png" alt="${esc(CFG.negocio)}">
+        <img class="solo-oscuro" src="assets/logo-blanco.png" alt="${esc(CFG.negocio)}">
         <div class="check">${ICONOS.check}</div>
         <div class="t-titulo">Jornada cerrada</div>
         <div class="t-fecha">${diaLargo(f)}, ${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}<br>Desde ${hora(fecha(c.desde))} hasta ${hora(fecha(c.hasta))}</div>
