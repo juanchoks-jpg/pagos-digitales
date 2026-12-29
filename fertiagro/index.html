@@ -11,11 +11,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fertiagro Pagos">
-  <script src="tema.js?v=7.7"></script>
+  <script src="tema.js?v=7.8"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=7.7">
+  <link rel="stylesheet" href="styles.css?v=7.8">
   <script src="config.js"></script>
 </head>
 <body data-marca="fertiagro">
@@ -94,6 +94,10 @@
             <button class="tab on" data-vista="pagos">Pagos</button>
             <button class="tab" data-vista="historial">Historial</button>
           </div>
+          <label class="buscar" id="cajaBuscar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+            <input id="inBuscar" type="search" placeholder="Buscar nombre o monto" aria-label="Buscar un pago por nombre o monto" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          </label>
           <div class="filtros" id="filtros">
             <button class="chip on" data-filtro="Todos">Todos</button>
             <button class="chip" data-filtro="QR">QR</button>
@@ -178,6 +182,6 @@
 
   <div class="toasts" id="toasts"></div>
 
-  <script src="app.js?v=7.7"></script>
+  <script src="app.js?v=7.8"></script>
 </body>
 </html>
