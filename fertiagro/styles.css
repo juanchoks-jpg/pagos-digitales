@@ -238,6 +238,21 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   background: #FFF4D6; color: #6B4E00; border: 1px solid #F5DC94;
 }
 .alerta b { display: block; }
+.btn-aviso { display: block; margin-top: 10px; padding: 11px 16px; background: #6B4E00; color: #fff; }
+
+/* Avisos por revisar */
+.hoja-avisos { max-width: 480px; max-height: min(86vh, 760px); display: flex; flex-direction: column; }
+#avisos { overflow-y: auto; margin: 0 -22px; padding: 0 22px 2px; }
+.aviso { padding: 16px 0; border-top: 1px solid var(--borde); }
+.aviso-motivo { display: inline-block; background: #FFF4D6; color: #6B4E00; border-radius: 8px; padding: 4px 9px; font-size: 13px; font-weight: 700; }
+.aviso-monto { font-size: 30px; font-weight: 800; letter-spacing: -.5px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.aviso-quien { color: var(--suave); font-size: 14px; margin-top: 2px; }
+.aviso p { margin: 10px 0 0; font-size: 14.5px; line-height: 1.45; }
+.aviso .aviso-ojo { font-weight: 700; }
+.aviso details { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--suave); overflow-wrap: anywhere; }
+.aviso summary { cursor: pointer; font-weight: 600; }
+.aviso-botones { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
+.aviso-botones .btn { padding: 13px 10px; }
 .medio-sel { display: flex; gap: 8px; margin-bottom: 12px; }
 .medio-sel .chip.on[data-medio="Nequi"] { background: var(--nequi); border-color: var(--nequi); }
 .medio-sel .chip.on[data-medio="QR"] { background: var(--qr); border-color: var(--qr); }

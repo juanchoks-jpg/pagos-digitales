@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=7.1">
+  <link rel="stylesheet" href="styles.css?v=7.6">
   <script src="config.js"></script>
 </head>
 <body data-marca="fertiagro">
@@ -132,6 +132,18 @@
     </div>
   </div>
 
+  <!-- ============ MODAL: AVISOS POR REVISAR ============ -->
+  <div class="modal" id="mRevisar" hidden>
+    <div class="hoja hoja-avisos" role="dialog" aria-labelledby="rTitulo">
+      <div class="hoja-head">
+        <h2 id="rTitulo">Avisos por revisar</h2>
+        <button class="icon-btn" data-cerrar-modal aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <p class="hoja-ayuda">Estos no están en el total. Mira en la app del banco si la plata entró.</p>
+      <div id="avisos"></div>
+    </div>
+  </div>
+
   <!-- ============ MODAL: CIERRE ============ -->
   <div class="modal" id="mCierre" hidden>
     <div class="hoja">
@@ -159,6 +171,6 @@
 
   <div class="toasts" id="toasts"></div>
 
-  <script src="app.js?v=7.1"></script>
+  <script src="app.js?v=7.6"></script>
 </body>
 </html>

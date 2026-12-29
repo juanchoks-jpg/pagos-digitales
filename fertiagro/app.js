@@ -5,6 +5,8 @@
   const VERSION_APP = 7; // el servidor (Code.gs) debe ser de esta versión o mayor
   // App v7.1: avisa si un celular receptor de SMS (MacroDroid) deja de reportar. Con un
   // servidor 7.0 simplemente no muestra ese aviso.
+  // App v7.6: dice en voz alta el pago, y los avisos dudosos del banco se resuelven aquí mismo
+  // (necesita el servidor 7.6; con uno anterior sigue saliendo el letrero de siempre).
   const CFG = window.APP_CONFIG || {};
   CFG.API_URL = String(CFG.API_URL || '').trim();
   const DEMO = !CFG.API_URL;
@@ -14,7 +16,7 @@
 
   const estado = {
     token: leer('token'),
-    sonido: leer('sonido') !== 'no',
+    sonido: leer('sonido2') || (leer('sonido') === 'no' ? 'no' : 'voz'), // voz → solo sonido (si) → silencio (no)
     data: null,
     vista: 'pagos',
     filtro: 'Todos',
@@ -58,9 +60,10 @@
     borrar: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     campana: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>',
+    voz: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/></svg>',
     silencio: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H8M10 20a2 2 0 0 0 4 0M4 4l16 16"/></svg>',
   };
-  const ORIGEN = { correo: 'Correo', sms: 'SMS', manual: 'Manual' };
+  const ORIGEN = { correo: 'Correo', sms: 'SMS', notif: 'Nequi', revisado: 'Revisado', manual: 'Manual' };
 
   /* ---------- API ---------- */
   // Toda petición tiene tiempo límite: si el internet se cuelga, la app no se queda "pegada" esperando.
@@ -87,6 +90,7 @@
       const limite = new Promise((_, no) => { t2 = setTimeout(() => no(new Error('El servidor tardó demasiado')), ms + 1000); });
       const j = await Promise.race([peticion, limite]);
       if (j.firma) estado.firma = j.firma;
+      if (typeof j.v === 'number') estado.v = j.v;
       if (cuerpo.accion === 'jornada' || cuerpo.accion === 'ping' || 'v' in j) revisarVersion(j.v);
       return j;
     } catch (err) {
@@ -126,14 +130,18 @@
       hist.push({ id: 'C-' + i, desde: fmt(new Date(d.getTime() - 10 * 3600000)), hasta: fmt(d), qr, nequi: nq, total: qr + nq, cantidad: 12 + Math.floor(Math.random() * 20), cerrado: fmt(d) });
     }
     let ultimoNuevo = Date.now();
-    return { pagos, hist, nuevo, fmt, get ultimoNuevo() { return ultimoNuevo; }, set ultimoNuevo(v) { ultimoNuevo = v; } };
+    const avisos = [
+      { id: 'd1', fecha: fmt(new Date(Date.now() - 6 * 60000)), motivo: 'Correo sospechoso (no se sumó)', texto: 'Bancolombia: Recibiste una transferencia por $80,000 de PERSONA DE PRUEBA en tu cuenta **0000.', monto: 80000, nombre: 'Transferencia · Persona De Prueba', otroDia: false, igual: null },
+      { id: 'd2', fecha: fmt(new Date(Date.now() - 95 * 60000)), motivo: 'Aviso viejo (no se sumó)', texto: 'Bancolombia: Recibiste una transferencia por $35,000 de OTRA PERSONA en tu cuenta **0000.', monto: 35000, nombre: 'Transferencia · Otra Persona', otroDia: false, igual: null },
+    ];
+    return { pagos, hist, avisos, nuevo, fmt, get ultimoNuevo() { return ultimoNuevo; }, set ultimoNuevo(v) { ultimoNuevo = v; } };
   })();
 
   function demoResumen() {
     const totales = { QR: 0, Nequi: 0 }, cantidades = { QR: 0, Nequi: 0 };
     demo.pagos.forEach(p => { totales[p.medio] += p.monto; cantidades[p.medio]++; });
     const pagos = [...demo.pagos].sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
-    return { pagos, totales, cantidades, total: totales.QR + totales.Nequi, cantidad: pagos.length };
+    return { pagos, totales, cantidades, total: totales.QR + totales.Nequi, cantidad: pagos.length, porRevisar: demo.avisos.length };
   }
   async function demoApi(accion, d) {
     await new Promise(r => setTimeout(r, 250));
@@ -157,6 +165,12 @@
         return c;
       }
       case 'historial': return demo.hist;
+      case 'revisar': return demo.avisos.slice();
+      case 'resolver': {
+        const a = demo.avisos.splice(demo.avisos.findIndex(x => x.id === d.id), 1)[0];
+        if (d.sumar) demo.pagos.push({ id: 'rev-' + a.id, fecha: a.fecha, medio: 'QR', monto: a.monto, detalle: a.nombre, origen: 'revisado' });
+        return demoResumen();
+      }
     }
   }
 
@@ -271,6 +285,7 @@
         if (estado.vista === 'pagos') pintarPagos();
       }
       fallos = 0;
+      if (estado.data) pintarRevisar();
       aviso('servidor', '');
       revisarReceptores(r.rec, r.recLim);
       ponerEstado(revisarLatido(r.rev) ? 'atrasado' : 'vivo');
@@ -343,7 +358,7 @@
     if (estado.conocidos) {
       const nuevos = data.pagos.filter(p => !estado.conocidos.has(p.id) && p.origen !== 'manual');
       nuevos.slice(0, 3).forEach(p => toastPago(p));
-      if (nuevos.length) { sonar(); if (document.hidden) { avisoTitulo(nuevos.length); notificar(nuevos); } estado.nuevosIds = new Set(nuevos.map(p => p.id)); $('#total').classList.remove('salto'); void $('#total').offsetWidth; $('#total').classList.add('salto'); }
+      if (nuevos.length) { sonar(); hablar(nuevos); if (document.hidden) { avisoTitulo(nuevos.length); notificar(nuevos); } estado.nuevosIds = new Set(nuevos.map(p => p.id)); $('#total').classList.remove('salto'); void $('#total').offsetWidth; $('#total').classList.add('salto'); }
     }
     estado.conocidos = ids;
   }
@@ -361,10 +376,80 @@
     $('#tNequi').textContent = cop(d.totales.Nequi);
     $('#cQR').textContent = plural(d.cantidades.QR || 0, 'pago', 'pagos');
     $('#cNequi').textContent = plural(d.cantidades.Nequi || 0, 'pago', 'pagos');
-    const r = d.porRevisar || 0;
-    $('#alertaRevisar').hidden = !r;
-    if (r) $('#alertaRevisar').innerHTML = `<b>⚠️ ${plural(r, 'aviso del banco necesita', 'avisos del banco necesitan')} revisión</b>Ábrelos en la hoja de Google, pestaña <i>Revisar</i>. Si es un pago, regístralo a mano aquí y escribe "listo" en la columna Resuelto.`;
+    pintarRevisar();
   }
+
+  /* ---------- avisos que M.A.X. no sumó porque no estaba seguro ---------- */
+  function pintarRevisar() {
+    const r = estado.data.porRevisar || 0, el = $('#alertaRevisar');
+    el.hidden = !r;
+    const desdeApp = DEMO || (estado.v || 0) >= 7.6;
+    const clave = r + '|' + desdeApp;
+    if (!r || el.dataset.clave === clave) return; // no se repinta igual cada 10 s
+    el.dataset.clave = clave;
+    const titulo = `<b>⚠️ ${plural(r, 'aviso del banco necesita', 'avisos del banco necesitan')} revisión</b>`;
+    el.innerHTML = desdeApp
+      ? `${titulo}M.A.X. no ${r === 1 ? 'lo' : 'los'} sumó porque no estaba seguro.<button class="btn btn-aviso" id="btnRevisar">${r === 1 ? 'Ver el aviso' : 'Ver los avisos'}</button>`
+      : `${titulo}Ábrelos en la hoja de Google, pestaña <i>Revisar</i>. Si es un pago, regístralo a mano aquí y escribe "listo" en la columna Resuelto.`;
+  }
+  $('#alertaRevisar').addEventListener('click', e => { if (e.target.closest('#btnRevisar')) abrirRevisar(); });
+
+  // El motivo que guarda el servidor, dicho para el que está en el mostrador
+  function explicar(a) {
+    if (/sospechoso/i.test(a.motivo)) return ['Puede ser un correo falso', 'No se pudo comprobar que lo mandó el banco. No entregues nada hasta ver la plata en la app del banco.'];
+    if (/viejo/i.test(a.motivo)) return ['Llegó tarde', 'El correo llegó mucho después de la hora del pago.'];
+    if (/repetido|segundo pago/i.test(a.motivo)) return ['Puede estar repetido', 'Ya había llegado un aviso igual. Mira en la app del banco si fue un pago o fueron dos.'];
+    return ['No se entendió bien', 'Lee el aviso y mira en la app del banco si la plata entró.'];
+  }
+  let avisosLista = [];
+  async function abrirRevisar() {
+    const caja = $('#avisos');
+    caja.innerHTML = '<div class="vacio">Cargando…</div>';
+    abrirModal('#mRevisar');
+    try { avisosLista = await api('revisar'); pintarAvisos(); }
+    catch (err) { caja.innerHTML = `<div class="vacio"><b>No se pudo cargar</b>${esc(err.message)}</div>`; }
+  }
+  function pintarAvisos() {
+    if (!avisosLista.length) { cerrarModales(); return; }
+    $('#avisos').innerHTML = avisosLista.map(a => {
+      const [titulo, detalle] = explicar(a), f = fecha(a.fecha), sumable = a.monto > 0 && !a.otroDia;
+      const extra = a.otroDia ? 'Ese día ya se cerró, así que no se puede sumar al total de hoy. Si la plata entró, anótalo aparte.'
+        : !a.monto ? 'No se pudo leer el monto. Si la plata entró, regístrala a mano y después márcalo como visto.'
+        : a.igual ? `Ojo: ya hay un pago de ${cop(a.monto)}, ${hora(fecha(a.igual.fecha))} (${a.igual.detalle || 'sin nombre'}). Si es el mismo, toca “No sumarlo”.` : '';
+      return `
+        <article class="aviso">
+          <span class="aviso-motivo">${titulo}</span>
+          ${a.monto ? `<div class="aviso-monto">${cop(a.monto)}</div>` : ''}
+          <div class="aviso-quien">${esc(a.nombre || 'Aviso del banco')} · ${diaLargo(f)}, ${hora(f)}</div>
+          <p>${detalle}</p>
+          ${extra ? `<p class="aviso-ojo">${esc(extra)}</p>` : ''}
+          <details><summary>Ver el texto del aviso</summary>${esc(a.texto)}</details>
+          <div class="aviso-botones">
+            ${sumable ? `<button class="btn btn-primario" data-resolver="${esc(a.id)}" data-sumar="1">Sí entró, sumarlo</button>` : ''}
+            <button class="btn btn-claro" data-resolver="${esc(a.id)}">${sumable ? 'No sumarlo' : 'Marcar como visto'}</button>
+          </div>
+        </article>`;
+    }).join('');
+  }
+  $('#avisos').addEventListener('click', async e => {
+    const b = e.target.closest('[data-resolver]'); if (!b) return;
+    const a = avisosLista.find(x => x.id === b.dataset.resolver); if (!a) return;
+    const sumar = !!b.dataset.sumar;
+    if (sumar && /sospechoso/i.test(a.motivo) && !window.confirm(`¿Ya viste los ${cop(a.monto)} en la app del banco?`)) return;
+    const botones = $$('#avisos button'); botones.forEach(x => x.disabled = true);
+    try {
+      const d = await api('resolver', { id: a.id, sumar });
+      estado.data = d; estado.conocidos = new Set(d.pagos.map(x => x.id));
+      recordar(); pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
+      avisosLista = avisosLista.filter(x => x !== a);
+      toast(sumar ? cop(a.monto) + ' sumados' : 'Aviso resuelto');
+      pintarAvisos();
+    } catch (err) {
+      toast(err.message);
+      if (/ya estaba resuelto/.test(err.message)) { avisosLista = avisosLista.filter(x => x !== a); pintarAvisos(); cargar(false); }
+      botones.forEach(x => x.disabled = false);
+    }
+  });
 
   function pintarPagos() {
     const d = estado.data; if (!d) return;
@@ -477,6 +562,13 @@
   }));
   $('#inDetalle').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnGuardar').click(); });
   $('#inMonto').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnGuardar').click(); });
+  // Si el servidor se demora y se vuelve a tocar "Guardar", va con la misma referencia y no queda doble.
+  let intento = null;
+  function referencia(clave) {
+    if (!intento || intento.clave !== clave || Date.now() - intento.t > 180000)
+      intento = { clave, t: Date.now(), ref: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) };
+    return intento.ref;
+  }
   $('#btnGuardar').addEventListener('click', async () => {
     const monto = montoActual();
     if (!monto) return toast('Escribe el monto');
@@ -488,7 +580,9 @@
     }
     const btn = $('#btnGuardar'); btn.disabled = true;
     try {
-      estado.data = await api('agregar', { medio: medioManual, monto, detalle: $('#inDetalle').value.trim() });
+      const detalle = $('#inDetalle').value.trim();
+      estado.data = await api('agregar', { medio: medioManual, monto, detalle, ref: referencia([medioManual, monto, detalle].join('|')) });
+      intento = null;
       estado.conocidos = new Set(estado.data.pagos.map(x => x.id));
       pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
       cerrarModales(); toast('Pago de ' + cop(monto) + ' guardado');
@@ -580,7 +674,7 @@
 
   let audio;
   function sonar() {
-    if (!estado.sonido) return;
+    if (estado.sonido === 'no') return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       const t0 = audio.currentTime;
@@ -595,13 +689,45 @@
       });
     } catch (e) {}
   }
+  // Dice el pago en voz alta: el monto y solo el primer nombre (lo oye todo el que esté en el local)
+  const hayVoz = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  function vozEspanol() {
+    const v = speechSynthesis.getVoices(), es = v.filter(x => /^es/i.test(x.lang));
+    return { hay: !v.length || es.length > 0, voz: es.find(x => /^es[-_]CO/i.test(x.lang)) || es.find(x => /^es[-_](MX|US|419)/i.test(x.lang)) || es[0] };
+  }
+  function primerNombre(p) {
+    const n = String(p.detalle || '').replace(/^(Transferencia|Bre-B|Consignación)\s*·\s*/i, '').trim();
+    if (/^consignaci/i.test(p.detalle || '') || /^(pago|bre-b|consignaci|registro)/i.test(n)) return '';
+    return (n.match(/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}/) || [''])[0];
+  }
+  function fraseVoz(nuevos) {
+    if (nuevos.length > 3) return `Llegaron ${nuevos.length} pagos. En total, ${Math.round(nuevos.reduce((a, p) => a + p.monto, 0))} pesos.`;
+    return nuevos.map(p => { const n = primerNombre(p); return `Pago recibido. ${Math.round(p.monto)} pesos${n ? ', de ' + n : ''}.`; }).join(' ');
+  }
+  function hablar(nuevos, frase) {
+    if (estado.sonido !== 'voz' || !hayVoz) return;
+    try {
+      const { hay, voz } = vozEspanol();
+      if (!hay) return; // un computador sin voz en español lo leería en inglés: mejor solo el sonido
+      const u = new SpeechSynthesisUtterance(frase || fraseVoz(nuevos));
+      u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz;
+      setTimeout(() => { try { speechSynthesis.speak(u); } catch (e) {} }, 650); // después del "tin"
+    } catch (e) {}
+  }
+  if (hayVoz) try { speechSynthesis.getVoices(); } catch (e) {} // algunos navegadores las cargan a la segunda
+
+  const SONIDOS = { voz: ['voz', 'Voz y sonido'], si: ['campana', 'Solo sonido'], no: ['silencio', 'En silencio'] };
   function pintarSonido() {
-    $('#btnSonido').innerHTML = estado.sonido ? ICONOS.campana : ICONOS.silencio;
-    $('#btnSonido').title = estado.sonido ? 'Sonido activado' : 'Sonido apagado';
+    const [icono, texto] = SONIDOS[estado.sonido];
+    $('#btnSonido').innerHTML = ICONOS[icono];
+    $('#btnSonido').title = texto; $('#btnSonido').setAttribute('aria-label', 'Sonido: ' + texto);
   }
   $('#btnSonido').addEventListener('click', () => {
-    estado.sonido = !estado.sonido; guardar('sonido', estado.sonido ? 'si' : 'no');
-    pintarSonido(); if (estado.sonido) sonar();
+    const orden = hayVoz ? ['voz', 'si', 'no'] : ['si', 'no'];
+    estado.sonido = orden[(orden.indexOf(estado.sonido) + 1) % orden.length];
+    guardar('sonido2', estado.sonido);
+    if (hayVoz) try { speechSynthesis.cancel(); } catch (e) {}
+    pintarSonido(); toast(SONIDOS[estado.sonido][1]); sonar(); hablar(null, 'Voz activada.');
   });
   // iOS/Chrome exigen un toque antes de permitir sonido
   document.addEventListener('pointerdown', () => {
