@@ -690,7 +690,7 @@
     } catch (e) {}
   }
   /* Sam, la voz de M.A.X. Es la voz que trae el navegador o el equipo leyendo un texto: no oye ni graba nada.
-     - Nunca dice el monto: lo oiría todo el que esté en el local. Solo el primer nombre.
+     - Nunca dice el monto: lo oiría todo el que esté en el local. Solo nombre y apellido.
      - Por eso siempre manda a mirar la pantalla: el monto se confirma ahí, no de oído.
      - Solo habla de pagos que ya se sumaron, nunca de los que están por revisar. */
   const hayVoz = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -704,14 +704,23 @@
     voz = voz || es.find(x => !VOCES_HOMBRE.test(x.name)) || es[0];
     return { hay: !v.length || es.length > 0, voz };
   }
-  function primerNombre(p) {
+  // "Bre-B · Santiago - Guzman Morales" → "Santiago Guzman Morales". Llega hasta 3 palabras porque no se sabe si
+  // la segunda es otro nombre o el apellido, y no corta en "de", "la"… ("Maria De La Cruz" se dice completo).
+  function nombreVoz(p) {
     const n = String(p.detalle || '').replace(/^(Transferencia|Bre-B|Consignación)\s*·\s*/i, '').trim();
     if (/^consignaci/i.test(p.detalle || '') || /^(pago|bre-b|consignaci|registro)/i.test(n)) return '';
-    return (n.match(/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}/) || [''])[0];
+    const todas = n.replace(/\./g, '').split(/\s+/).filter(x => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ']+$/.test(x));
+    const dicho = []; let cuenta = 0;
+    for (const x of todas) {
+      dicho.push(x);
+      if (!/^(de|del|la|las|los|y)$/i.test(x)) cuenta++;
+      if (cuenta === 3 || (dicho.length >= 3 && cuenta >= 2 && !/^(de|del|la|las|los|y)$/i.test(x))) break;
+    }
+    return dicho.join(' ');
   }
   function fraseVoz(nuevos) {
     if (nuevos.length > 3) return `Llegaron ${nuevos.length} pagos. Revise los montos en la pantalla.`;
-    return nuevos.map(p => { const n = primerNombre(p); return `Pago recibido${n ? ' de ' + n : ''}.`; }).join(' ')
+    return nuevos.map(p => { const n = nombreVoz(p); return `Pago recibido${n ? ' de ' + n : ''}.`; }).join(' ')
       + (nuevos.length > 1 ? ' Revise los montos en la pantalla.' : ' Revise el monto en la pantalla.');
   }
   function hablar(nuevos, frase) {
