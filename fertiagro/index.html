@@ -11,11 +11,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Fertiagro Pagos">
-  <script src="tema.js?v=7.8"></script>
+  <script src="tema.js?v=7.9"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=7.8">
+  <link rel="stylesheet" href="styles.css?v=7.9">
   <script src="config.js"></script>
 </head>
 <body data-marca="fertiagro">
@@ -23,8 +23,8 @@
   <!-- ============ LOGIN ============ -->
   <section id="login" class="login" hidden>
     <form class="login-card" id="loginForm" autocomplete="off">
-      <img src="assets/logo.png" alt="Fertiagro" class="login-logo solo-claro">
-      <img src="assets/logo-blanco.png" alt="Fertiagro" class="login-logo solo-oscuro">
+      <img src="assets/logo.webp" alt="Fertiagro" class="login-logo solo-claro">
+      <img src="assets/logo-blanco.webp" alt="Fertiagro" class="login-logo solo-oscuro">
       <h1>Control de pagos</h1>
       <p>QR y Nequi en tiempo real</p>
       <input id="clave" type="password" placeholder="Clave de acceso" autocapitalize="characters" required>
@@ -36,8 +36,8 @@
   <!-- ============ APP ============ -->
   <div id="app" hidden>
     <header class="topbar">
-      <img class="logo solo-claro" src="assets/logo.png" alt="Fertiagro">
-      <img class="logo solo-oscuro" src="assets/logo-blanco.png" alt="Fertiagro">
+      <img class="logo solo-claro" src="assets/logo.webp" alt="Fertiagro">
+      <img class="logo solo-oscuro" src="assets/logo-blanco.webp" alt="Fertiagro">
       <div class="estado" id="estado"><span class="dot"></span><span id="estadoTxt">Conectando…</span></div>
       <div class="top-acciones">
         <button class="icon-btn" id="btnSonido" title="Sonido de pagos nuevos" aria-label="Sonido"></button>
@@ -63,7 +63,7 @@
           <div class="total-label">Total de la jornada</div>
           <div class="total" id="total"><span class="total-txt">$0</span><span class="ruedas" aria-hidden="true"></span></div>
           <div class="total-sub" id="totalSub">Sin pagos todavía</div>
-          <img class="total-simbolo" src="assets/simbolo.png" alt="">
+          <img class="total-simbolo" src="assets/simbolo.webp" alt="">
         </div>
 
         <div class="medios">
@@ -180,8 +180,21 @@
     </div>
   </div>
 
+  <!-- Preguntas (borrar, salir, monto grande): en vez de la ventanita del navegador, que congela la app -->
+  <div class="modal" id="mConfirmar" role="alertdialog" aria-modal="true" aria-labelledby="cTitulo" hidden>
+    <div class="hoja hoja-pregunta">
+      <h2 id="cTitulo"></h2>
+      <p class="hoja-ayuda" id="cTexto"></p>
+      <div class="pregunta-botones">
+        <button class="btn btn-claro" data-no>Cancelar</button>
+        <button class="btn btn-primario" data-si></button>
+      </div>
+    </div>
+  </div>
+
+  <button class="toque" id="toque" hidden></button>
   <div class="toasts" id="toasts"></div>
 
-  <script src="app.js?v=7.8"></script>
+  <script src="app.js?v=7.9"></script>
 </body>
 </html>
