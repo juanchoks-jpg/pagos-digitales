@@ -377,12 +377,15 @@
     el.style.setProperty('--esc', txt.length <= 8 ? 1 : txt.length <= 10 ? .88 : txt.length <= 11 ? .79 : .72);
     while (caja.children.length > txt.length) caja.firstChild.remove();
     while (caja.children.length < txt.length) caja.prepend(document.createElement('span'));
-    if (!primera) void caja.offsetWidth; // las ruedas nuevas arrancan en 0 y giran
+    const giran = [];
     [...txt].forEach((c, i) => {
       const r = caja.children[i], num = c >= '0' && c <= '9';
+      if (num && r.className !== 'rueda') r.style.setProperty('--n', 0); // rueda nueva: arranca en 0
       r.className = num ? 'rueda' : 'signo';
-      if (num) r.style.setProperty('--n', c); else r.dataset.c = c;
+      if (num) giran.push([r, c]); else r.dataset.c = c;
     });
+    if (!primera) void caja.offsetWidth; // que alcance a dibujarse en 0 antes de girar
+    giran.forEach(([r, c]) => r.style.setProperty('--n', c));
   }
   function pintarMedio(id, n) {
     const el = $(id); el.textContent = cop(n);
