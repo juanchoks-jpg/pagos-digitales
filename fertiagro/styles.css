@@ -491,7 +491,13 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 .estado.actualizando .dot { background: #9AA5AE; box-shadow: none; animation: parpadeo 1s infinite; }
 .estado.atrasado .dot { background: #F2A900; box-shadow: none; animation: parpadeo 1.6s infinite; }
 
-/* Equipos con las animaciones apagadas: todo cambia de una, sin movimiento */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+/* En el computador la app se mueve siempre: hay equipos con Windows bloqueado que traen las animaciones apagadas y
+   no se pueden prender. En celular y tablet sí se respeta a quien las apagó: se quitan los movimientos (contador,
+   pagos que bajan, ventanas) y se queda lo que informa (giro de ↻, punto de "En vivo", verde del pago nuevo). */
+@media (prefers-reduced-motion: reduce) and (pointer: coarse) {
+  .rueda::before, .pago-monto { transition: none; }
+  .pago.nuevo { animation: resalta 3.6s ease-out; }
+  .pago.baja { animation: none; }
+  .hoja, .toast { animation: aparecer .2s ease; }
+  .toast.saliendo { animation: none; opacity: 0; transition: opacity .2s ease; }
 }
