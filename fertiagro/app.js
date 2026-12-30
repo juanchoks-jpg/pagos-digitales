@@ -9,6 +9,8 @@
   // (necesita el servidor 7.6; con uno anterior sigue saliendo el letrero de siempre).
   // App v7.7: solo aspecto (detalles, total que gira y modo claro / oscuro en tema.js). No cambia nada del servidor.
   // App v7.8: buscar un pago de la jornada por nombre o monto; "Registrar pago" pregunta si fue Nequi o QR.
+  // App v7.9: una consulta vieja ya no revive un pago borrado, el tiquete del cierre sale aunque se caiga el internet,
+  // las preguntas ya no congelan la app, y sirve igual con Apps Script o con el servidor central de M.A.X.
   const CFG = window.APP_CONFIG || {};
   CFG.API_URL = String(CFG.API_URL || '').trim();
   const DEMO = !CFG.API_URL;
@@ -93,7 +95,6 @@
       // Respaldo para navegadores viejos: la app nunca espera más del tiempo límite
       const limite = new Promise((_, no) => { t2 = setTimeout(() => no(new Error('El servidor tardó demasiado')), ms + 1000); });
       const j = await Promise.race([peticion, limite]);
-      if (j.firma) estado.firma = j.firma;
       if (typeof j.v === 'number') estado.v = j.v;
       if (cuerpo.accion === 'jornada' || cuerpo.accion === 'ping' || 'v' in j) revisarVersion(j.v);
       return j;
@@ -106,8 +107,13 @@
   }
   async function api(accion, datos = {}) {
     if (DEMO) return demoApi(accion, datos);
-    return (await pedir({ accion, ...datos }, accion === 'cerrar' ? 60 : 25)).data;
+    const r = await pedir({ accion, ...datos }, accion === 'cerrar' ? 60 : 25);
+    if (CAMBIAN.has(accion)) { cambios++; estado.firma = r.firma || null; } // lo que venga en camino ya quedó viejo
+    return r.data;
   }
+  // Cuántas veces se ha cambiado algo desde aquí. Si una consulta salió ANTES de un cambio y llega después, se descarta.
+  const CAMBIAN = new Set(['agregar', 'eliminar', 'resolver', 'cerrar']);
+  let cambios = 0;
   // Pide la jornada mandando la "firma" de lo que ya tiene: si nada cambió, el servidor responde corto.
   async function apiJornada() {
     if (DEMO) return { data: await demoApi('jornada', {}) };
@@ -189,7 +195,7 @@
     const btn = $('#btnEntrar');
     btn.disabled = true; btn.textContent = 'Verificando…'; $('#loginError').textContent = '';
     estado.token = $('#clave').value.trim();
-    const errUrl = !DEMO && (!/^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/.test(CFG.API_URL)
+    const errUrl = !DEMO && (!/^https:\/\/(?:script\.google\.com\/(?:a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec|[\w.-]+\/api\/[a-z0-9-]+)$/.test(CFG.API_URL)
       ? 'La URL de config.js está mal: debe ser la de la app web y terminar en /exec' : '');
     if (errUrl) { $('#loginError').textContent = errUrl; btn.disabled = false; btn.textContent = 'Entrar'; return; }
     try {
@@ -205,8 +211,8 @@
       btn.disabled = false; btn.textContent = 'Entrar';
     }
   });
-  $('#btnSalir').addEventListener('click', () => {
-    if (!confirm('¿Cerrar sesión en este dispositivo?')) return;
+  $('#btnSalir').addEventListener('click', async () => {
+    if (!(await confirmar('¿Cerrar sesión?', 'En este equipo dejan de verse los pagos hasta que vuelvan a escribir la clave.', 'Cerrar sesión'))) return;
     guardar('token', null); estado.token = null; detenerApp(); mostrarLogin();
   });
 
@@ -223,6 +229,7 @@
     pintarSonido();
     estado.activa = true;
     abrirConUltimo();
+    pedirToque();
     cargar(true);
   }
   // Abre al instante con lo último que se vio en este equipo mientras llega lo nuevo
@@ -280,14 +287,21 @@
     estado.ultimoIntento = Date.now();
     if (manual) b.classList.add('girando');
     try {
-      const r = await apiJornada();
-      if (!r.sinCambios) {
-        detectarNuevos(r.data);
-        estado.data = r.data;
-        recordar();
-        pintarResumen();
-        if (estado.vista === 'pagos') pintarPagos();
+      const antes = cambios, r = await apiJornada();
+      if (antes !== cambios) otraVez = true; // mientras venía, aquí se borró o guardó algo: esta respuesta es de antes
+      else {
+        if (r.firma) estado.firma = r.firma;
+        const hoy = new Date().toDateString(), otroDia = estado.dia !== hoy; // pasó la medianoche: "Hoy" ya es "Ayer"
+        estado.dia = hoy;
+        if (!r.sinCambios) {
+          detectarNuevos(r.data);
+          estado.data = r.data;
+          recordar();
+          pintarResumen();
+        }
+        if ((!r.sinCambios || otroDia) && estado.data && estado.vista === 'pagos') pintarPagos();
       }
+      document.body.classList.toggle('es-cajero', r.rol === 'cajero');
       fallos = 0;
       if (estado.data) pintarRevisar();
       aviso('servidor', '');
@@ -464,12 +478,10 @@
     const b = e.target.closest('[data-resolver]'); if (!b) return;
     const a = avisosLista.find(x => x.id === b.dataset.resolver); if (!a) return;
     const sumar = !!b.dataset.sumar;
-    if (sumar && /sospechoso/i.test(a.motivo) && !window.confirm(`¿Ya viste los ${cop(a.monto)} en la app del banco?`)) return;
+    if (sumar && /sospechoso/i.test(a.motivo) && !(await confirmar(`¿Ya viste los ${cop(a.monto)} en la app del banco?`, 'No se pudo comprobar que este aviso lo mandó el banco. Súmalo solo si la plata ya está en la cuenta.', 'Sí, ya la vi', true))) return;
     const botones = $$('#avisos button'); botones.forEach(x => x.disabled = true);
     try {
-      const d = await api('resolver', { id: a.id, sumar });
-      estado.data = d; estado.conocidos = new Set(d.pagos.map(x => x.id));
-      recordar(); pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
+      aplicar(await api('resolver', { id: a.id, sumar }));
       avisosLista = avisosLista.filter(x => x !== a);
       toast(sumar ? cop(a.monto) + ' sumados' : 'Aviso resuelto');
       pintarAvisos();
@@ -488,6 +500,12 @@
     return sinTildes(texto).split(/\s+/).filter(x => x && x !== '$').every(x =>
       /^\$?[\d.,]+$/.test(x) ? String(Math.round(p.monto)).includes(x.replace(/\D/g, '')) : nombre.includes(x));
   }
+  // Lo que responde el servidor después de guardar, borrar o resolver algo desde aquí
+  function aplicar(d) {
+    estado.data = d;
+    estado.conocidos = new Set(d.pagos.map(x => x.id));
+    recordar(); pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
+  }
   function limpiarBusqueda() { estado.busca = ''; $('#inBuscar').value = ''; }
 
   function pintarPagos() {
@@ -498,7 +516,7 @@
       return;
     }
     if (!lista.length) {
-      $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.png" alt=""><b>${d.pagos.length ? 'Nada con este filtro' : 'Todavía no hay pagos'}</b>Los pagos por QR y Nequi van apareciendo aquí solitos.</div>`;
+      $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>${d.pagos.length ? 'Nada con este filtro' : 'Todavía no hay pagos'}</b>Los pagos por QR y Nequi van apareciendo aquí solitos.</div>`;
       return;
     }
     let html = '', grupoActual = '', nuevos = 0; // nuevos: cuántos entraron encima, para que los demás bajen ese tanto
@@ -527,10 +545,17 @@
   }
 
   async function pintarHistorial() {
-    $('#lista').innerHTML = '<div class="vacio">Cargando historial…</div>';
+    if (estado.hist) dibujarHistorial(estado.hist); // lo último que se vio, mientras llega lo nuevo
+    else $('#lista').innerHTML = '<div class="vacio">Cargando historial…</div>';
     try {
-      const h = await api('historial');
-      if (!h.length) { $('#lista').innerHTML = '<div class="vacio"><img src="assets/simbolo.png" alt=""><b>Aún no hay cierres</b>Cuando cierres la primera jornada aparece aquí.</div>'; return; }
+      estado.hist = await api('historial');
+      if (estado.vista === 'historial') dibujarHistorial(estado.hist); // si ya volvieron a Pagos, no se les pinta encima
+    } catch (err) {
+      if (estado.vista === 'historial' && !estado.hist) $('#lista').innerHTML = `<div class="vacio"><b>No se pudo cargar</b>${esc(err.message)}</div>`;
+    }
+  }
+  function dibujarHistorial(h) {
+      if (!h.length) { $('#lista').innerHTML = '<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>Aún no hay cierres</b>Cuando cierres la primera jornada aparece aquí.</div>'; return; }
       const hoy = new Date();
       const hace7 = new Date(); hace7.setDate(hoy.getDate() - 7);
       let semana = 0, mes = 0;
@@ -550,9 +575,6 @@
           </div>`;
       });
       $('#lista').innerHTML = html;
-    } catch (err) {
-      $('#lista').innerHTML = `<div class="vacio"><b>No se pudo cargar</b>${esc(err.message)}</div>`;
-    }
   }
 
   /* ---------- pestañas y filtros ---------- */
@@ -580,19 +602,37 @@
   $('#lista').addEventListener('click', async e => {
     const b = e.target.closest('[data-borrar]'); if (!b) return;
     const p = estado.data.pagos.find(x => x.id === b.dataset.borrar);
-    if (!p || !confirm(`¿Eliminar el pago de ${cop(p.monto)}${p.detalle ? ' de ' + p.detalle : ''}?`)) return;
+    if (!p || !(await confirmar(`¿Borrar el pago de ${cop(p.monto)}?`, `${p.detalle || p.medio}, ${hora(fecha(p.fecha))} Se resta del total y no se puede deshacer.`, 'Sí, borrar', true))) return;
     try {
-      estado.data = await api('eliminar', { id: p.id });
-      estado.conocidos = new Set(estado.data.pagos.map(x => x.id));
-      pintarResumen(); pintarPagos(); toast('Pago eliminado');
+      aplicar(await api('eliminar', { id: p.id }));
+      toast('Pago borrado');
     } catch (err) { toast(err.message); }
   });
 
   /* ---------- modales ---------- */
   function abrirModal(id) { $(id).hidden = false; }
-  function cerrarModales() { $$('.modal').forEach(m => m.hidden = true); }
-  $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar-modal]')) cerrarModales(); }));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModales(); });
+  function cerrarModales() { $$('.modal:not(#mConfirmar)').forEach(m => m.hidden = true); }
+  $$('.modal:not(#mConfirmar)').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar-modal]')) cerrarModales(); }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') responder ? responder(false) : cerrarModales(); });
+
+  // Pregunta propia en vez de confirm(): la del navegador congela la página (no entran pagos ni habla Sam)
+  let responder = null;
+  function confirmar(titulo, texto, si, peligro) {
+    if (responder) responder(false);
+    const m = $('#mConfirmar'), bSi = $('#mConfirmar [data-si]'), foco = document.activeElement;
+    $('#cTitulo').textContent = titulo; $('#cTexto').textContent = texto; $('#cTexto').hidden = !texto;
+    bSi.textContent = si; bSi.className = 'btn ' + (peligro ? 'btn-peligro' : 'btn-primario');
+    m.hidden = false;
+    (peligro ? $('#mConfirmar [data-no]') : bSi).focus();
+    return new Promise(listo => {
+      responder = v => { responder = null; m.hidden = true; try { foco.focus({ preventScroll: true }); } catch (e) {} listo(v); };
+    });
+  }
+  $('#mConfirmar').addEventListener('click', e => {
+    if (!responder) return;
+    if (e.target.closest('[data-si]')) responder(true);
+    else if (e.target.id === 'mConfirmar' || e.target.closest('[data-no]')) responder(false);
+  });
 
   let medioManual = ''; // sin escoger: el botón ya no dice Nequi, y así nadie guarda uno del banco como Nequi
   function elegirMedio(m) {
@@ -629,17 +669,14 @@
     if (!medioManual) return toast('Escoge si llegó por Nequi o por QR');
     // Un cero de más es el error más común: los montos grandes se confirman
     if (monto >= 1000000) {
-      const t = `¿Seguro? Vas a registrar ${cop(monto)} (más de un millón).`;
-      const si = typeof confirmar === 'function' ? await confirmar(t, 'Sí, registrar') : window.confirm(t);
-      if (!si) return;
+      if (!(await confirmar(`¿Registrar ${cop(monto)}?`, 'Es más de un millón. Revisa que no sobre un cero.', 'Sí, registrar'))) return;
     }
     const btn = $('#btnGuardar'); btn.disabled = true;
     try {
       const detalle = $('#inDetalle').value.trim();
-      estado.data = await api('agregar', { medio: medioManual, monto, detalle, ref: referencia([medioManual, monto, detalle].join('|')) });
+      const d = await api('agregar', { medio: medioManual, monto, detalle, ref: referencia([medioManual, monto, detalle].join('|')) });
       intento = null; limpiarBusqueda(); // que se vea el que se acaba de guardar
-      estado.conocidos = new Set(estado.data.pagos.map(x => x.id));
-      pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
+      aplicar(d);
       cerrarModales(); toast('Pago de ' + cop(monto) + ' guardado');
     } catch (err) { toast(err.message); }
     finally { btn.disabled = false; }
@@ -659,32 +696,57 @@
   }));
   $('#btnConfirmarCierre').addEventListener('click', async () => {
     const btn = $('#btnConfirmarCierre'); btn.disabled = true; btn.textContent = 'Cerrando…';
+    if (!cierreDudoso) porCerrar = { total: estado.data.total, cantidad: estado.data.cantidad };
     try {
-      const c = await api('cerrar');
-      ultimoCierre = c;
-      const f = fecha(c.cerrado);
+      mostrarCierre(await api('cerrar'));
+    } catch (err) {
+      // Pudo haber cerrado y perderse solo la respuesta (internet lento o caído): se busca ese cierre
+      const perdido = !err.servidor || (cierreDudoso && /No hay pagos/.test(err.message));
+      if (perdido) { cierreDudoso = true; btn.textContent = 'Revisando si quedó cerrada…'; }
+      const c = perdido && await buscarCierre(porCerrar);
+      if (c) mostrarCierre(c);
+      else toast(err.servidor ? err.message : 'No hay conexión. Cuando vuelva el internet, toca otra vez “Sí, cerrar jornada”.');
+    }
+    finally { btn.disabled = false; btn.textContent = 'Sí, cerrar jornada'; }
+  });
+  let cierreDudoso = false, porCerrar = null;
+  // Es el de ahora si se cerró hace menos de 10 min, o si suma lo mismo que se estaba cerrando (por si el reloj del equipo está corrido)
+  async function buscarCierre(esperado) {
+    for (const espera of [1000, 4000]) {
+      await new Promise(r => setTimeout(r, espera));
+      try {
+        const [c] = await api('historial');
+        const reciente = c && !c.automatico && (Math.abs(Date.now() - fecha(c.cerrado)) < 10 * 60000
+          || (esperado && +c.total === esperado.total && +c.cantidad === esperado.cantidad));
+        if (reciente && !(ultimoCierre && ultimoCierre.id === c.id)) return c;
+        if (c) return null; // el servidor respondió y no hay cierre nuevo: de verdad no cerró
+      } catch (e) {}
+    }
+    return null;
+  }
+  function mostrarCierre(c) {
+      ultimoCierre = c; cierreDudoso = false; cambios++; estado.firma = null; estado.hist = null;
+      const f = fecha(c.cerrado), cuantos = m => c.cantidades ? ' · ' + plural(c.cantidades[m] || 0, 'pago', 'pagos') : '';
       $('#ticket').innerHTML = `
-        <img class="solo-claro" src="assets/logo.png" alt="${esc(CFG.negocio)}">
-        <img class="solo-oscuro" src="assets/logo-blanco.png" alt="${esc(CFG.negocio)}">
+        <img class="solo-claro" src="assets/logo.webp" alt="${esc(CFG.negocio)}">
+        <img class="solo-oscuro" src="assets/logo-blanco.webp" alt="${esc(CFG.negocio)}">
         <div class="check">${ICONOS.check}</div>
         <div class="t-titulo">Jornada cerrada</div>
         <div class="t-fecha">${diaLargo(f)}, ${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}<br>Desde ${hora(fecha(c.desde))} hasta ${hora(fecha(c.hasta))}</div>
         <div class="filas">
-          <div class="fila"><span>QR · ${plural(c.cantidades.QR || 0, 'pago', 'pagos')}</span><b>${cop(c.qr)}</b></div>
-          <div class="fila"><span>Nequi · ${plural(c.cantidades.Nequi || 0, 'pago', 'pagos')}</span><b>${cop(c.nequi)}</b></div>
+          <div class="fila"><span>QR${cuantos('QR')}</span><b>${cop(c.qr)}</b></div>
+          <div class="fila"><span>Nequi${cuantos('Nequi')}</span><b>${cop(c.nequi)}</b></div>
           <div class="fila total"><span>Total</span><span>${cop(c.total)}</span></div>
         </div>`;
       $('#cierreConfirmar').hidden = true; $('#cierreResultado').hidden = false;
       estado.conocidos = new Set(); limpiarBusqueda();
       cargar(false);
-    } catch (err) { toast(err.message); }
-    finally { btn.disabled = false; btn.textContent = 'Sí, cerrar jornada'; }
-  });
+  }
   $('#btnWhatsApp').addEventListener('click', () => {
     const c = ultimoCierre; if (!c) return;
-    const f = fecha(c.cerrado);
+    const f = fecha(c.cerrado), n = m => c.cantidades ? ` (${c.cantidades[m] || 0})` : '';
     const txt = `*Cierre ${CFG.negocio}*\n${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}\n\n` +
-      `QR: ${cop(c.qr)} (${c.cantidades.QR || 0})\nNequi: ${cop(c.nequi)} (${c.cantidades.Nequi || 0})\n\n*Total: ${cop(c.total)}* · ${plural(c.cantidad, 'pago', 'pagos')}`;
+      `QR: ${cop(c.qr)}${n('QR')}\nNequi: ${cop(c.nequi)}${n('Nequi')}\n\n*Total: ${cop(c.total)}* · ${plural(c.cantidad, 'pago', 'pagos')}`;
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   });
   $('#btnImprimir').addEventListener('click', () => window.print());
@@ -804,8 +866,16 @@
     if (hayVoz) try { speechSynthesis.cancel(); } catch (e) {}
     pintarSonido(); toast(SONIDOS[estado.sonido][1]); sonar(); hablar(null, 'Hola, soy Sam. Voy a avisar cuando entre un pago.');
   });
-  // iOS/Chrome exigen un toque antes de permitir sonido
+  // iOS/Chrome exigen un toque antes de permitir sonido. Si la app se abrió o se recargó sola, se avisa.
+  function pedirToque() {
+    const ua = navigator.userActivation;
+    if (!ua || ua.hasBeenActive || estado.sonido === 'no') return;
+    $('#toque').innerHTML = ICONOS[estado.sonido === 'voz' ? 'voz' : 'campana'] + `<span>${estado.sonido === 'voz' ? 'Toca la pantalla para que Sam pueda avisar' : 'Toca la pantalla para activar el sonido'}</span>`;
+    $('#toque').hidden = false;
+  }
+  document.addEventListener('keydown', () => { $('#toque').hidden = true; });
   document.addEventListener('pointerdown', () => {
+    $('#toque').hidden = true;
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch (e) {}
   });
 

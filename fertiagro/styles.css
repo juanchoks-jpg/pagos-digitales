@@ -122,6 +122,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 .btn-claro { background: var(--gris); color: var(--texto); }
 .btn-whatsapp { background: #25D366; color: #fff; }
 .btn-full { width: 100%; }
+.btn-peligro { background: #C62828; color: #fff; }
 
 .icon-btn {
   width: 44px; height: 44px; border-radius: 12px; border: 0; padding: 0;
@@ -299,7 +300,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
   .pago:hover { background: var(--pasa); }
   .pago-borrar { position: absolute; right: 6px; margin: 0; opacity: 0; }
   .pago:hover .pago-borrar, .pago:focus-within .pago-borrar { opacity: 1; }
-  .pago:hover .pago-monto, .pago:focus-within .pago-monto { transform: translateX(-38px); }
+  body:not(.es-cajero) .pago:hover .pago-monto, body:not(.es-cajero) .pago:focus-within .pago-monto { transform: translateX(-38px); }
   .pago-borrar:hover { color: var(--error); background: var(--error-suave); }
 }
 
@@ -350,6 +351,23 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 .aviso summary { cursor: pointer; font-weight: 600; }
 .aviso-botones { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 14px; }
 .aviso-botones .btn { padding: 0 10px; font-size: 15px; }
+/* Preguntas */
+.hoja-pregunta { max-width: 400px; }
+.hoja-pregunta .hoja-ayuda { font-size: 15.5px; line-height: 1.45; margin: 8px 0 20px; }
+.pregunta-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pregunta-botones .btn { padding: 0 10px; }
+
+/* Los navegadores no dejan sonar nada hasta que alguien toque la página */
+.toque {
+  position: fixed; left: 50%; bottom: 24px; z-index: 40; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 28px);
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 999px;
+  background: var(--toast); color: #fff; font-weight: 600; font-size: 15px; text-align: left; line-height: 1.25; box-shadow: 0 14px 34px rgba(0,0,0,.25);
+}
+.toque svg { flex: none; }
+
+/* Con clave de cajero (servidor central) no se borran pagos */
+.es-cajero .pago-borrar { display: none; }
+
 .medio-sel { display: flex; gap: 8px; margin-bottom: 12px; }
 .medio-sel .chip.on[data-medio="Nequi"] { background: var(--nequi); border-color: var(--nequi); }
 .medio-sel .chip.on[data-medio="QR"] { background: var(--qr); border-color: var(--qr); }
@@ -462,6 +480,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
   .pago-monto { font-size: 17px; }
   .pago-borrar { width: 40px; margin: 0 0 0 -11px; }
   .rapidos .chip { padding: 0 11px; }
+  .toque { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .cierre-item { padding: 14px 8px; }
   .cierre-total { font-size: 16.5px; }
   .topbar .logo { height: 40px; }
