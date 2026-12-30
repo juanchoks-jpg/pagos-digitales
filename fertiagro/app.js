@@ -8,7 +8,7 @@
   // App v7.6: Sam avisa en voz alta quién pagó (sin el monto), y los avisos dudosos del banco se resuelven aquí mismo
   // (necesita el servidor 7.6; con uno anterior sigue saliendo el letrero de siempre).
   // App v7.7: solo aspecto (detalles, total que gira y modo claro / oscuro en tema.js). No cambia nada del servidor.
-  // App v7.8: buscar un pago de la jornada por nombre o monto.
+  // App v7.8: buscar un pago de la jornada por nombre o monto; "Registrar pago" pregunta si fue Nequi o QR.
   const CFG = window.APP_CONFIG || {};
   CFG.API_URL = String(CFG.API_URL || '').trim();
   const DEMO = !CFG.API_URL;
@@ -591,15 +591,15 @@
   $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar-modal]')) cerrarModales(); }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModales(); });
 
-  let medioManual = 'Nequi';
+  let medioManual = ''; // sin escoger: el botón ya no dice Nequi, y así nadie guarda uno del banco como Nequi
   function elegirMedio(m) {
     medioManual = m;
     $$('[data-medio]').forEach(x => x.classList.toggle('on', x.dataset.medio === m));
-    $('#mTitulo').textContent = 'Registrar pago ' + m;
+    $('#mTitulo').textContent = 'Registrar pago' + (m ? ' ' + m : '');
   }
   $$('[data-medio]').forEach(c => c.addEventListener('click', () => elegirMedio(c.dataset.medio)));
   $$('[data-accion="agregar"]').forEach(b => b.addEventListener('click', () => {
-    $('#inMonto').value = ''; $('#inDetalle').value = ''; elegirMedio('Nequi');
+    $('#inMonto').value = ''; $('#inDetalle').value = ''; elegirMedio('');
     abrirModal('#mAgregar');
     setTimeout(() => $('#inMonto').focus(), 60);
   }));
@@ -623,6 +623,7 @@
   $('#btnGuardar').addEventListener('click', async () => {
     const monto = montoActual();
     if (!monto) return toast('Escribe el monto');
+    if (!medioManual) return toast('Escoge si llegó por Nequi o por QR');
     // Un cero de más es el error más común: los montos grandes se confirman
     if (monto >= 1000000) {
       const t = `¿Seguro? Vas a registrar ${cop(monto)} (más de un millón).`;

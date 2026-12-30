@@ -375,7 +375,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 .monto-input {
   display: flex; align-items: center; gap: 6px; border: 2px solid var(--campo); border-radius: 16px; padding: 6px 16px;
 }
-.monto-input:focus-within { border-color: var(--nequi-texto); }
+.monto-input:focus-within { border-color: var(--qr-texto); }
 .monto-input span { font-size: 30px; font-weight: 800; color: var(--suave); }
 .monto-input input {
   border: 0; outline: none; font: inherit; font-size: 36px; font-weight: 800; width: 100%; padding: 6px 0;
@@ -505,7 +505,12 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 .estado.actualizando .dot { background: #9AA5AE; box-shadow: none; animation: parpadeo 1s infinite; }
 .estado.atrasado .dot { background: #F2A900; box-shadow: none; animation: parpadeo 1.6s infinite; }
 
-/* Equipos con las animaciones apagadas: todo cambia de una, sin movimiento */
+/* Equipos con las animaciones de Windows / iPhone apagadas: se quitan los movimientos (contador, pagos que
+   bajan, ventanas), pero se queda lo que informa: el giro de ↻, el punto de "En vivo" y el verde del pago nuevo. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .rueda::before, .pago-monto { transition: none; }
+  .pago.nuevo { animation: resalta 3.6s ease-out; }
+  .pago.baja { animation: none; }
+  .hoja, .toast { animation: aparecer .2s ease; }
+  .toast.saliendo { animation: none; opacity: 0; transition: opacity .2s ease; }
 }
