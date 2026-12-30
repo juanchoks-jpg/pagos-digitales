@@ -286,6 +286,3 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 }
 
 /* ---------- Impresión: el ticket siempre en claro ---------- */
-@media print {
-  [data-marca="laesmeralda"] .ticket { border: 0; animation: none; }
-}

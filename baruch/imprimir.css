@@ -1,0 +1,48 @@
+/* Impresión del tiquete de cierre. Es el mismo archivo en todas las apps y solo se usa al imprimir.
+   - Siempre blanco y negro, con el logo incluido, para que salga nítido en impresoras térmicas.
+   - Se acomoda al papel: tiquete de 80 mm, de 58 mm o una hoja normal. */
+@page { margin: 0; } /* sin la fecha y la dirección que pone el navegador */
+:root { color-scheme: light !important; }
+html, body { background: #fff !important; min-height: 0 !important; height: auto !important; }
+body::before, body::after, body > *:not(#mCierre) { display: none !important; }
+
+/* La ventana del cierre deja de flotar: si flota, el navegador la repite en cada hoja */
+#mCierre { position: static !important; padding: 0 !important; background: none !important; animation: none !important; }
+#mCierre:not([hidden]) { display: block !important; }
+#mCierre .hoja {
+  width: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; overflow: visible; animation: none; transform: none;
+}
+#cierreConfirmar, .ticket-acciones, #mCierre .hoja::before, #mCierre .hoja::after, #ticket::before, #ticket::after { display: none !important; }
+
+#ticket {
+  position: static !important; width: auto !important; max-width: 80mm; margin: 0 auto !important; padding: 4mm 5mm 6mm !important; box-sizing: border-box;
+  border: 0 !important; animation: none !important; break-inside: avoid; text-align: center;
+}
+#ticket, #ticket * {
+  color: #000 !important; -webkit-text-fill-color: #000; background: none !important; border-color: #000 !important;
+  box-shadow: none !important; text-shadow: none !important; opacity: 1 !important; animation: none !important; transition: none !important;
+}
+#ticket img { width: 46mm; max-width: 82%; max-height: 32mm; object-fit: contain; margin: 0 auto; filter: grayscale(1) brightness(.74) contrast(5) !important; }
+#ticket img:not(.solo-oscuro) { display: block !important; }
+#ticket img.solo-oscuro { display: none !important; }
+#ticket .check { display: none !important; }
+#ticket .t-titulo { font-weight: 700; font-size: 13pt; margin: 4mm 0 1mm; }
+#ticket .t-fecha { font-size: 9pt; line-height: 1.45; margin: 0 0 3mm; }
+#ticket .filas { padding: 2mm 0 0 !important; border: 0; border-top: 1px dashed #000 !important; border-radius: 0; text-align: left; }
+#ticket .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; padding: 1mm 0; font-size: 10.5pt; white-space: nowrap; }
+#ticket .fila.total { margin-top: 2mm; padding-top: 2.5mm; border-top: 1px dashed #000 !important; font-size: 14pt; }
+/* El total, siempre con letra gruesa: las letras finas de algunas marcas se pierden en papel térmico */
+#ticket .fila.total, #ticket .fila.total * { font-family: inherit !important; font-weight: 800 !important; letter-spacing: 0 !important; }
+#ticket .fila.total * { font-size: inherit !important; }
+
+/* Las impresoras de tiquetes no imprimen hasta el borde: en papel de 80 mm usan 72, y en el de 58 mm usan 48.
+   Si el equipo ya entrega la medida útil (72 o 48), no se deja margen extra. */
+@media (max-width: 76mm) { #ticket { padding: 3mm 1mm 5mm !important; } }
+@media (max-width: 62mm) {
+  #ticket { padding: 3mm 5.5mm 5mm !important; }
+  #ticket .t-titulo { font-size: 11pt; } #ticket .t-fecha { font-size: 7pt; }
+  #ticket .fila { font-size: 8.5pt; gap: 2mm; } #ticket .fila.total { font-size: 11pt; }
+}
+@media (max-width: 52mm) { #ticket { padding: 3mm .5mm 5mm !important; } }
+@media (min-width: 120mm) { #ticket { padding-top: 14mm !important; } }

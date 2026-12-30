@@ -503,19 +503,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
   .medio-total { font-size: 19px; }
 }
 
-/* ===================== IMPRESIÓN (solo el ticket) ===================== */
-@media print {
-  :root, [data-tema="oscuro"] { color-scheme: light; }
-  body { background: #fff !important; }
-  body * { visibility: hidden; }
-  #ticket, #ticket * { visibility: visible; }
-  #ticket { position: absolute; left: 0; top: 0; width: 80mm; }
-  .modal { background: none; }
-  /* El tiquete siempre sale negro sobre blanco, aunque la app esté en modo oscuro */
-  #ticket, #ticket * { color: #000; background: none; border-color: #777; }
-  #ticket .solo-claro { display: block !important; }
-  #ticket .solo-oscuro { display: none !important; }
-}
+/* La impresión del tiquete está en imprimir.css */
 
 /* v5: estados de conexión */
 .estado.reconectando .dot { background: #F2A900; box-shadow: none; animation: parpadeo 1s infinite; }
