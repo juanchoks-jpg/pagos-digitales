@@ -8,6 +8,7 @@
   // App v7.6: Sam avisa en voz alta quién pagó (sin el monto), y los avisos dudosos del banco se resuelven aquí mismo
   // (necesita el servidor 7.6; con uno anterior sigue saliendo el letrero de siempre).
   // App v7.7: solo aspecto (detalles, total que gira y modo claro / oscuro en tema.js). No cambia nada del servidor.
+  // App v7.8: buscar un pago de la jornada por nombre o monto; "Registrar pago" pregunta si fue Nequi o QR.
   const CFG = window.APP_CONFIG || {};
   CFG.API_URL = String(CFG.API_URL || '').trim();
   const DEMO = !CFG.API_URL;
@@ -21,6 +22,7 @@
     data: null,
     vista: 'pagos',
     filtro: 'Todos',
+    busca: '',
     conocidos: null,      // ids ya vistos (para detectar pagos nuevos)
     timer: null,
   };
@@ -478,14 +480,29 @@
     }
   });
 
+  // Busca en los pagos de la jornada abierta. Cada palabra tiene que estar: "silvia 157" → Silvia y 157 en el monto.
+  // No importan tildes, mayúsculas ni puntos: 157.000, 157000 y $157.000 encuentran lo mismo.
+  const sinTildes = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function coincide(p, texto) {
+    const nombre = sinTildes(p.detalle || p.medio);
+    return sinTildes(texto).split(/\s+/).filter(x => x && x !== '$').every(x =>
+      /^\$?[\d.,]+$/.test(x) ? String(Math.round(p.monto)).includes(x.replace(/\D/g, '')) : nombre.includes(x));
+  }
+  function limpiarBusqueda() { estado.busca = ''; $('#inBuscar').value = ''; }
+
   function pintarPagos() {
     const d = estado.data; if (!d) return;
-    const lista = d.pagos.filter(p => estado.filtro === 'Todos' || p.medio === estado.filtro);
+    const lista = d.pagos.filter(p => (estado.filtro === 'Todos' || p.medio === estado.filtro) && (!estado.busca || coincide(p, estado.busca)));
+    if (!lista.length && estado.busca && d.pagos.length) {
+      $('#lista').innerHTML = `<div class="vacio"><b>Ningún pago con “${esc(estado.busca)}”${estado.filtro === 'Todos' ? '' : ' en ' + esc(estado.filtro)}</b>Aquí solo se busca en la jornada abierta. Prueba con el apellido o con el monto.</div>`;
+      return;
+    }
     if (!lista.length) {
       $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.png" alt=""><b>${d.pagos.length ? 'Nada con este filtro' : 'Todavía no hay pagos'}</b>Los pagos por QR y Nequi van apareciendo aquí solitos.</div>`;
       return;
     }
     let html = '', grupoActual = '', nuevos = 0; // nuevos: cuántos entraron encima, para que los demás bajen ese tanto
+    if (estado.busca && lista.length > 1) html += `<div class="grupo">${lista.length} pagos encontrados, ${cop(lista.reduce((t, p) => t + p.monto, 0))} en total</div>`;
     lista.forEach(p => {
       const f = fecha(p.fecha), g = diaLargo(f);
       if (g !== grupoActual) { html += `<div class="grupo">${g}</div>`; grupoActual = g; }
@@ -539,10 +556,17 @@
   }
 
   /* ---------- pestañas y filtros ---------- */
+  if (window.matchMedia && matchMedia('(max-width: 680px)').matches) $('#inBuscar').placeholder = 'Buscar'; // en el celular no cabe completo
+  $('#inBuscar').addEventListener('input', e => { estado.busca = e.target.value.trim(); pintarPagos(); });
+  $('#inBuscar').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { limpiarBusqueda(); pintarPagos(); }
+    if (e.key === 'Enter') e.target.blur(); // en el celular guarda el teclado
+  });
   $$('.tab').forEach(t => t.addEventListener('click', () => {
     estado.vista = t.dataset.vista;
+    limpiarBusqueda();
     $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    $('#filtros').hidden = estado.vista !== 'pagos';
+    $('#filtros').hidden = $('#cajaBuscar').hidden = estado.vista !== 'pagos';
     estado.vista === 'pagos' ? pintarPagos() : pintarHistorial();
   }));
   $$('[data-filtro]').forEach(c => c.addEventListener('click', () => {
@@ -570,15 +594,15 @@
   $$('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar-modal]')) cerrarModales(); }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModales(); });
 
-  let medioManual = 'Nequi';
+  let medioManual = ''; // sin escoger: el botón ya no dice Nequi, y así nadie guarda uno del banco como Nequi
   function elegirMedio(m) {
     medioManual = m;
     $$('[data-medio]').forEach(x => x.classList.toggle('on', x.dataset.medio === m));
-    $('#mTitulo').textContent = 'Registrar pago ' + m;
+    $('#mTitulo').textContent = 'Registrar pago' + (m ? ' ' + m : '');
   }
   $$('[data-medio]').forEach(c => c.addEventListener('click', () => elegirMedio(c.dataset.medio)));
   $$('[data-accion="agregar"]').forEach(b => b.addEventListener('click', () => {
-    $('#inMonto').value = ''; $('#inDetalle').value = ''; elegirMedio('Nequi');
+    $('#inMonto').value = ''; $('#inDetalle').value = ''; elegirMedio('');
     abrirModal('#mAgregar');
     setTimeout(() => $('#inMonto').focus(), 60);
   }));
@@ -602,6 +626,7 @@
   $('#btnGuardar').addEventListener('click', async () => {
     const monto = montoActual();
     if (!monto) return toast('Escribe el monto');
+    if (!medioManual) return toast('Escoge si llegó por Nequi o por QR');
     // Un cero de más es el error más común: los montos grandes se confirman
     if (monto >= 1000000) {
       const t = `¿Seguro? Vas a registrar ${cop(monto)} (más de un millón).`;
@@ -612,7 +637,7 @@
     try {
       const detalle = $('#inDetalle').value.trim();
       estado.data = await api('agregar', { medio: medioManual, monto, detalle, ref: referencia([medioManual, monto, detalle].join('|')) });
-      intento = null;
+      intento = null; limpiarBusqueda(); // que se vea el que se acaba de guardar
       estado.conocidos = new Set(estado.data.pagos.map(x => x.id));
       pintarResumen(); if (estado.vista === 'pagos') pintarPagos();
       cerrarModales(); toast('Pago de ' + cop(monto) + ' guardado');
@@ -650,7 +675,7 @@
           <div class="fila total"><span>Total</span><span>${cop(c.total)}</span></div>
         </div>`;
       $('#cierreConfirmar').hidden = true; $('#cierreResultado').hidden = false;
-      estado.conocidos = new Set();
+      estado.conocidos = new Set(); limpiarBusqueda();
       cargar(false);
     } catch (err) { toast(err.message); }
     finally { btn.disabled = false; btn.textContent = 'Sí, cerrar jornada'; }
