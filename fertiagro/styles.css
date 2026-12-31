@@ -339,6 +339,10 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 .dia-datos > b { color: var(--texto); font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dia-cab .btn { min-height: 44px; padding: 0 16px; font-size: 15px; }
 @media (max-width: 680px) { #lista.dia .pago { padding-right: 10px; } }
+@media (max-width: 420px) { /* montos de cientos de millones */
+  .resumen-hist div { min-width: 0; padding: 12px 10px; } .resumen-hist b { font-size: clamp(15px, 4.9vw, 21px); }
+  .dia-datos { flex-wrap: wrap; gap: 4px 14px; } .cierre-item { gap: 9px; }
+}
 #lista.dia { overflow-anchor: none; } /* si no, el celular salta hacia abajo cuando llegan los pagos */
 .dia-nota { margin: 10px 10px 4px; padding: 10px 14px; border-radius: 12px; background: var(--hundido); font-size: 14px; }
 

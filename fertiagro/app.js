@@ -265,6 +265,11 @@
     clearTimeout(estado.timer);
     estado.data = null; estado.firma = null; estado.conocidos = null;
     guardar('ultimo', null);
+    // Al salir no queda ningún pago en el equipo, ni siquiera escondido en la página
+    diasVistos.clear(); estado.dia = estado.hist = ultimoCierre = enTiquete = null; histPintado = []; avisosLista = [];
+    ['#lista', '#ticket', '#avisos', '#cierrePreview'].forEach(x => { $(x).innerHTML = ''; });
+    $('#total .total-txt').textContent = $('#tQR').textContent = $('#tNequi').textContent = '$0';
+    cerrarModales(); verPestana('pagos');
   }
   function programar(seg) {
     clearTimeout(estado.timer);
@@ -677,12 +682,15 @@
     if (e.key === 'Escape') { limpiarBusqueda(); pintarLista(); }
     if (e.key === 'Enter') e.target.blur(); // en el celular guarda el teclado
   });
-  $$('.tab').forEach(t => t.addEventListener('click', () => {
+  function verPestana(vista) {
     if (estado.dia) ponerFiltro('Todos');
-    estado.vista = t.dataset.vista; estado.dia = null;
+    estado.vista = vista; estado.dia = null;
     limpiarBusqueda();
-    $$('.tab').forEach(x => x.classList.toggle('on', x === t));
+    $$('.tab').forEach(x => x.classList.toggle('on', x.dataset.vista === vista));
     verControles();
+  }
+  $$('.tab').forEach(t => t.addEventListener('click', () => {
+    verPestana(t.dataset.vista);
     estado.vista === 'pagos' ? pintarPagos() : pintarHistorial();
   }));
   function ponerFiltro(f) { estado.filtro = f; $$('[data-filtro]').forEach(x => x.classList.toggle('on', x.dataset.filtro === f)); }
