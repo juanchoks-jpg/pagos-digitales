@@ -320,6 +320,7 @@
         if ((!r.sinCambios || otroDia) && estado.data && estado.vista === 'pagos') pintarPagos();
       }
       estado.cajero = r.rol === 'cajero'; // con la clave de cajero: sin borrar, sin sospechosos y sin días pasados
+      estado.soloHoy = r.dias === false;
       document.body.classList.toggle('es-cajero', estado.cajero);
       fallos = 0;
       if (estado.data) pintarRevisar();
@@ -583,7 +584,7 @@
   let histPintado = [];
   function dibujarHistorial(h) {
       histPintado = h; $('#lista').classList.remove('dia');
-      if (!h.length) { $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>${estado.cajero ? 'Hoy no se ha cerrado la jornada' : 'Aún no hay cierres'}</b>${estado.cajero ? 'Con la clave de cajero solo se ven los cierres de hoy.' : 'Cuando cierres la primera jornada aparece aquí.'}</div>`; return; }
+      if (!h.length) { $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>${estado.soloHoy ? 'Hoy no se ha cerrado la jornada' : 'Aún no hay cierres'}</b>${estado.soloHoy ? 'Con la clave de cajero solo se ven los cierres de hoy.' : 'Cuando cierres la primera jornada aparece aquí.'}</div>`; return; }
       const hoy = new Date();
       const hace7 = new Date(); hace7.setDate(hoy.getDate() - 7);
       let semana = 0, mes = 0;
@@ -592,7 +593,7 @@
         if (f >= hace7) semana += +c.total;
         if (f.getMonth() === hoy.getMonth() && f.getFullYear() === hoy.getFullYear()) mes += +c.total;
       });
-      let html = estado.cajero ? '<div class="grupo">Cierres de hoy</div>' : `<div class="resumen-hist"><div><span>Últimos 7 días</span><b>${cop(semana)}</b></div><div><span>Este mes</span><b>${cop(mes)}</b></div></div>`;
+      let html = estado.soloHoy ? '<div class="grupo">Cierres de hoy</div>' : `<div class="resumen-hist"><div><span>Últimos 7 días</span><b>${cop(semana)}</b></div><div><span>Este mes</span><b>${cop(mes)}</b></div></div>`;
       h.forEach((c, i) => {
         const f = fecha(c.hasta);
         html += `
@@ -828,7 +829,7 @@
   let enTiquete = null; // el que se ve en la ventana: el recién cerrado o uno viejo abierto desde el Historial
   function ponerTiquete(c) {
       enTiquete = c;
-      const f = fecha(c.cerrado), cuantos = m => c.cantidades ? ' · ' + plural(c.cantidades[m] || 0, 'pago', 'pagos') : '';
+      const f = fecha(c.cerrado || c.hasta), cuantos = m => c.cantidades ? ' · ' + plural(c.cantidades[m] || 0, 'pago', 'pagos') : '';
       $('#ticket').innerHTML = `
         <img class="solo-claro" src="assets/logo.webp" alt="${esc(CFG.negocio)}">
         <img class="solo-oscuro" src="assets/logo-blanco.webp" alt="${esc(CFG.negocio)}">
@@ -850,7 +851,7 @@
   }
   $('#btnWhatsApp').addEventListener('click', () => {
     const c = enTiquete; if (!c) return;
-    const f = fecha(c.cerrado), n = m => c.cantidades ? ` (${c.cantidades[m] || 0})` : '';
+    const f = fecha(c.cerrado || c.hasta), n = m => c.cantidades ? ` (${c.cantidades[m] || 0})` : '';
     const txt = `*Cierre ${CFG.negocio}*\n${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}\n\n` +
       `QR: ${cop(c.qr)}${n('QR')}\nNequi: ${cop(c.nequi)}${n('Nequi')}\n\n*Total: ${cop(c.total)}* · ${plural(c.cantidad, 'pago', 'pagos')}`;
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
