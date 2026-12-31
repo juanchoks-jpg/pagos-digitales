@@ -25,6 +25,7 @@
     vista: 'pagos',
     filtro: 'Todos',
     busca: '',
+    dia: null,            // día cerrado que se está viendo desde el Historial: { c, pagos, error }
     conocidos: null,      // ids ya vistos (para detectar pagos nuevos)
     timer: null,
   };
@@ -51,6 +52,8 @@
     h = h % 12 || 12;
     return `${h}:${m} ${ap}`;
   }
+  // "Hoy, 31 dic 2026" · "Lun 28 dic 2026"
+  const fechaLarga = f => { const g = diaLargo(f); return (/\d/.test(g) ? g : `${g}, ${f.getDate()} ${MESES[f.getMonth()]}`) + ' ' + f.getFullYear(); };
   function diaLargo(d) {
     const hoy = new Date(); const ayer = new Date(); ayer.setDate(hoy.getDate() - 1);
     const mismo = (a, b) => a.toDateString() === b.toDateString();
@@ -139,12 +142,21 @@
       const qr = 300000 + Math.round(Math.random() * 900) * 1000, nq = 150000 + Math.round(Math.random() * 600) * 1000;
       hist.push({ id: 'C-' + i, desde: fmt(new Date(d.getTime() - 10 * 3600000)), hasta: fmt(d), qr, nequi: nq, total: qr + nq, cantidad: 12 + Math.floor(Math.random() * 20), cerrado: fmt(d) });
     }
+    // Pagos inventados que suman exactamente lo que dice cada cierre de muestra
+    const repartir = (total, n) => { const v = []; for (let i = n; i > 1; i--) { const x = Math.max(1000, Math.round(total / i * (.4 + Math.random() * 1.2) / 500) * 500); v.push(Math.min(x, total - (i - 1) * 1000)); total -= v[v.length - 1]; } return [...v, total]; };
+    const dias = {};
+    hist.forEach(c => {
+      const nq = Math.round(c.cantidad * .4), t0 = new Date(c.desde.replace(' ', 'T')).getTime(), t1 = new Date(c.hasta.replace(' ', 'T')).getTime();
+      dias[c.id] = [...repartir(c.qr, c.cantidad - nq).map(m => ['QR', m]), ...repartir(c.nequi, nq).map(m => ['Nequi', m])]
+        .map(([medio, monto], i) => ({ id: c.id + '-' + i, fecha: fmt(new Date(t0 + Math.random() * (t1 - t0))), medio, monto, detalle: pick(nombres), origen: medio === 'QR' ? 'correo' : 'sms' }))
+        .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    });
     let ultimoNuevo = Date.now();
     const avisos = [
       { id: 'd1', fecha: fmt(new Date(Date.now() - 6 * 60000)), motivo: 'Correo sospechoso (no se sumó)', texto: 'Bancolombia: Recibiste una transferencia por $80,000 de PERSONA DE PRUEBA en tu cuenta **0000.', monto: 80000, nombre: 'Transferencia · Persona De Prueba', otroDia: false, igual: null },
       { id: 'd2', fecha: fmt(new Date(Date.now() - 95 * 60000)), motivo: 'Aviso viejo (no se sumó)', texto: 'Bancolombia: Recibiste una transferencia por $35,000 de OTRA PERSONA en tu cuenta **0000.', monto: 35000, nombre: 'Transferencia · Otra Persona', otroDia: false, igual: null },
     ];
-    return { pagos, hist, avisos, nuevo, fmt, get ultimoNuevo() { return ultimoNuevo; }, set ultimoNuevo(v) { ultimoNuevo = v; } };
+    return { pagos, hist, dias, avisos, nuevo, fmt, get ultimoNuevo() { return ultimoNuevo; }, set ultimoNuevo(v) { ultimoNuevo = v; } };
   })();
 
   function demoResumen() {
@@ -170,11 +182,12 @@
         const r = demoResumen();
         if (!r.cantidad) throw new Error('No hay pagos para cerrar');
         const f = r.pagos.map(p => p.fecha).sort();
-        const c = { id: 'C-demo', desde: f[0], hasta: f[f.length - 1], qr: r.totales.QR, nequi: r.totales.Nequi, total: r.total, cantidad: r.cantidad, cantidades: r.cantidades, cerrado: demo.fmt(new Date()) };
-        demo.hist.unshift(c); demo.pagos.length = 0;
+        const c = { id: 'C-demo-' + Date.now(), desde: f[0], hasta: f[f.length - 1], qr: r.totales.QR, nequi: r.totales.Nequi, total: r.total, cantidad: r.cantidad, cantidades: r.cantidades, cerrado: demo.fmt(new Date()) };
+        demo.hist.unshift(c); demo.dias[c.id] = r.pagos; demo.pagos.length = 0;
         return c;
       }
       case 'historial': return demo.hist;
+      case 'cierre': return demo.dias[d.id] || [];
       case 'revisar': return demo.avisos.slice();
       case 'resolver': {
         const a = demo.avisos.splice(demo.avisos.findIndex(x => x.id === d.id), 1)[0];
@@ -252,6 +265,11 @@
     clearTimeout(estado.timer);
     estado.data = null; estado.firma = null; estado.conocidos = null;
     guardar('ultimo', null);
+    // Al salir no queda ningún pago en el equipo, ni siquiera escondido en la página
+    diasVistos.clear(); estado.dia = estado.hist = ultimoCierre = enTiquete = null; histPintado = []; avisosLista = [];
+    ['#lista', '#ticket', '#avisos', '#cierrePreview'].forEach(x => { $(x).innerHTML = ''; });
+    $('#total .total-txt').textContent = $('#tQR').textContent = $('#tNequi').textContent = '$0';
+    cerrarModales(); verPestana('pagos');
   }
   function programar(seg) {
     clearTimeout(estado.timer);
@@ -301,7 +319,9 @@
         }
         if ((!r.sinCambios || otroDia) && estado.data && estado.vista === 'pagos') pintarPagos();
       }
-      document.body.classList.toggle('es-cajero', r.rol === 'cajero');
+      estado.cajero = r.rol === 'cajero'; // con la clave de cajero: sin borrar, sin sospechosos y sin días pasados
+      estado.soloHoy = r.dias === false;
+      document.body.classList.toggle('es-cajero', estado.cajero);
       fallos = 0;
       if (estado.data) pintarRevisar();
       aviso('servidor', '');
@@ -455,7 +475,7 @@
   function pintarAvisos() {
     if (!avisosLista.length) { cerrarModales(); return; }
     $('#avisos').innerHTML = avisosLista.map(a => {
-      const [titulo, detalle] = explicar(a), f = fecha(a.fecha), sumable = a.monto > 0 && !a.otroDia;
+      const [titulo, detalle] = explicar(a), f = fecha(a.fecha), sumable = a.monto > 0 && !a.otroDia, ajeno = estado.cajero && /sospechoso/i.test(a.motivo);
       const extra = a.otroDia ? 'Ese día ya se cerró, así que no se puede sumar al total de hoy. Si la plata entró, anótalo aparte.'
         : !a.monto ? 'No se pudo leer el monto. Si la plata entró, regístrala a mano y después márcalo como visto.'
         : a.igual ? `Ojo: ya hay un pago de ${cop(a.monto)}, ${hora(fecha(a.igual.fecha))} (${a.igual.detalle || 'sin nombre'}). Si es el mismo, toca “No sumarlo”.` : '';
@@ -467,10 +487,10 @@
           <p>${detalle}</p>
           ${extra ? `<p class="aviso-ojo">${esc(extra)}</p>` : ''}
           <details><summary>Ver el texto del aviso</summary>${esc(a.texto)}</details>
-          <div class="aviso-botones">
+          ${ajeno ? '<p class="aviso-ojo">Solo el dueño puede resolver este aviso. Avísale antes de entregar.</p>' : `<div class="aviso-botones">
             ${sumable ? `<button class="btn btn-primario" data-resolver="${esc(a.id)}" data-sumar="1">Sí entró, sumarlo</button>` : ''}
             <button class="btn btn-claro" data-resolver="${esc(a.id)}">${sumable ? 'No sumarlo' : 'Marcar como visto'}</button>
-          </div>
+          </div>`}
         </article>`;
     }).join('');
   }
@@ -508,9 +528,29 @@
   }
   function limpiarBusqueda() { estado.busca = ''; $('#inBuscar').value = ''; }
 
+  function filaPago(p, clase, borrar) {
+    const auto = p.origen !== 'manual';
+    // "Transferencia · Silvia Gomez": el nombre va de primero y el tipo abajo (en el celular no cabían los dos)
+    const [, tipo, quien] = String(p.detalle || '').match(/^(Transferencia|Bre-B)\s*·\s*(.+)$/i) || [null, '', p.detalle || p.medio];
+    return `
+        <div class="pago${clase}">
+          <div class="pago-ico ${esc(p.medio)}">${ICONOS[p.medio] || ''}</div>
+          <div class="pago-info">
+            <div class="pago-nombre" title="${esc(p.detalle || p.medio)}">${esc(quien)}</div>
+            <div class="pago-meta">${hora(fecha(p.fecha))} <span class="badge${auto ? ' auto' : ''}">${auto ? '✓ ' : ''}${ORIGEN[p.origen] || esc(p.origen)}</span>${tipo ? `<span class="pago-tipo">${esc(tipo)}</span>` : ''}</div>
+          </div>
+          <div class="pago-monto">+${cop(p.monto)}</div>${borrar ? `
+          <button class="icon-btn pago-borrar" data-borrar="${esc(p.id)}" title="Eliminar" aria-label="Eliminar">${ICONOS.borrar}</button>` : ''}
+        </div>`;
+  }
+  // Los que pasan el filtro (Todos, QR, Nequi) y el buscador
+  const visibles = pagos => pagos.filter(p => (estado.filtro === 'Todos' || p.medio === estado.filtro) && (!estado.busca || coincide(p, estado.busca)));
+  const encontrados = lista => estado.busca && lista.length > 1 ? `<div class="grupo">${lista.length} pagos encontrados, ${cop(lista.reduce((t, p) => t + p.monto, 0))} en total</div>` : '';
+
   function pintarPagos() {
     const d = estado.data; if (!d) return;
-    const lista = d.pagos.filter(p => (estado.filtro === 'Todos' || p.medio === estado.filtro) && (!estado.busca || coincide(p, estado.busca)));
+    const lista = visibles(d.pagos);
+    $('#lista').classList.remove('dia');
     if (!lista.length && estado.busca && d.pagos.length) {
       $('#lista').innerHTML = `<div class="vacio"><b>Ningún pago con “${esc(estado.busca)}”${estado.filtro === 'Todos' ? '' : ' en ' + esc(estado.filtro)}</b>Aquí solo se busca en la jornada abierta. Prueba con el apellido o con el monto.</div>`;
       return;
@@ -519,26 +559,13 @@
       $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>${d.pagos.length ? 'Nada con este filtro' : 'Todavía no hay pagos'}</b>Los pagos por QR y Nequi van apareciendo aquí solitos.</div>`;
       return;
     }
-    let html = '', grupoActual = '', nuevos = 0; // nuevos: cuántos entraron encima, para que los demás bajen ese tanto
-    if (estado.busca && lista.length > 1) html += `<div class="grupo">${lista.length} pagos encontrados, ${cop(lista.reduce((t, p) => t + p.monto, 0))} en total</div>`;
+    let html = encontrados(lista), grupoActual = '', nuevos = 0; // nuevos: cuántos entraron encima, para que los demás bajen ese tanto
     lista.forEach(p => {
-      const f = fecha(p.fecha), g = diaLargo(f);
+      const g = diaLargo(fecha(p.fecha));
       if (g !== grupoActual) { html += `<div class="grupo">${g}</div>`; grupoActual = g; }
-      const auto = p.origen !== 'manual';
       const nuevo = estado.nuevosIds && estado.nuevosIds.has(p.id);
       if (nuevo) nuevos++;
-      // "Transferencia · Silvia Gomez": el nombre va de primero y el tipo abajo (en el celular no cabían los dos)
-      const [, tipo, quien] = String(p.detalle || '').match(/^(Transferencia|Bre-B)\s*·\s*(.+)$/i) || [null, '', p.detalle || p.medio];
-      html += `
-        <div class="pago${nuevo ? ' nuevo' : nuevos ? ' baja" style="--k:' + nuevos : ''}">
-          <div class="pago-ico ${esc(p.medio)}">${ICONOS[p.medio] || ''}</div>
-          <div class="pago-info">
-            <div class="pago-nombre" title="${esc(p.detalle || p.medio)}">${esc(quien)}</div>
-            <div class="pago-meta">${hora(f)} <span class="badge${auto ? ' auto' : ''}">${auto ? '✓ ' : ''}${ORIGEN[p.origen] || esc(p.origen)}</span>${tipo ? `<span class="pago-tipo">${esc(tipo)}</span>` : ''}</div>
-          </div>
-          <div class="pago-monto">+${cop(p.monto)}</div>
-          <button class="icon-btn pago-borrar" data-borrar="${esc(p.id)}" title="Eliminar" aria-label="Eliminar">${ICONOS.borrar}</button>
-        </div>`;
+      html += filaPago(p, nuevo ? ' nuevo' : nuevos ? ' baja" style="--k:' + nuevos : '', true);
     });
     $('#lista').innerHTML = html;
     estado.nuevosIds = null;
@@ -549,13 +576,15 @@
     else $('#lista').innerHTML = '<div class="vacio">Cargando historial…</div>';
     try {
       estado.hist = await api('historial');
-      if (estado.vista === 'historial') dibujarHistorial(estado.hist); // si ya volvieron a Pagos, no se les pinta encima
+      if (estado.vista === 'historial' && !estado.dia) dibujarHistorial(estado.hist); // si ya volvieron a Pagos o abrieron un día, no se les pinta encima
     } catch (err) {
-      if (estado.vista === 'historial' && !estado.hist) $('#lista').innerHTML = `<div class="vacio"><b>No se pudo cargar</b>${esc(err.message)}</div>`;
+      if (estado.vista === 'historial' && !estado.dia && !estado.hist) $('#lista').innerHTML = `<div class="vacio"><b>No se pudo cargar</b>${esc(err.message)}</div>`;
     }
   }
+  let histPintado = [];
   function dibujarHistorial(h) {
-      if (!h.length) { $('#lista').innerHTML = '<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>Aún no hay cierres</b>Cuando cierres la primera jornada aparece aquí.</div>'; return; }
+      histPintado = h; $('#lista').classList.remove('dia');
+      if (!h.length) { $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>${estado.soloHoy ? 'Hoy no se ha cerrado la jornada' : 'Aún no hay cierres'}</b>${estado.soloHoy ? 'Con la clave de cajero solo se ven los cierres de hoy.' : 'Cuando cierres la primera jornada aparece aquí.'}</div>`; return; }
       const hoy = new Date();
       const hace7 = new Date(); hace7.setDate(hoy.getDate() - 7);
       let semana = 0, mes = 0;
@@ -564,38 +593,111 @@
         if (f >= hace7) semana += +c.total;
         if (f.getMonth() === hoy.getMonth() && f.getFullYear() === hoy.getFullYear()) mes += +c.total;
       });
-      let html = `<div class="resumen-hist"><div><span>Últimos 7 días</span><b>${cop(semana)}</b></div><div><span>Este mes</span><b>${cop(mes)}</b></div></div>`;
-      h.forEach(c => {
+      let html = estado.soloHoy ? '<div class="grupo">Cierres de hoy</div>' : `<div class="resumen-hist"><div><span>Últimos 7 días</span><b>${cop(semana)}</b></div><div><span>Este mes</span><b>${cop(mes)}</b></div></div>`;
+      h.forEach((c, i) => {
         const f = fecha(c.hasta);
         html += `
-          <div class="cierre-item">
+          <div class="cierre-item" role="button" tabindex="0" data-dia="${i}">
             <div class="cierre-fecha"><b>${f.getDate()}</b><span>${MESES[f.getMonth()]}</span></div>
             <div class="cierre-info"><strong>${diaLargo(f)} · ${plural(+c.cantidad, 'pago', 'pagos')}${c.automatico ? ' <span class="badge">Automático</span>' : ''}</strong>QR ${cop(c.qr)} · Nequi ${cop(c.nequi)}</div>
             <div class="cierre-total">${cop(c.total)}</div>
+            <svg class="cierre-ir" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
           </div>`;
       });
       $('#lista').innerHTML = html;
   }
 
+  /* ---------- un día cerrado: sus pagos, solo para mirar ---------- */
+  const diasVistos = new Map(); // un día cerrado no cambia: si ya se abrió, sale de una
+  let volverA = [0, 0];         // hasta dónde iba bajando el historial (en el PC baja la lista; en el celular, la página)
+  function verControles() { $('#filtros').hidden = $('#cajaBuscar').hidden = estado.vista !== 'pagos' && !(estado.dia && estado.dia.pagos); }
+  async function abrirDia(c) {
+    volverA = [$('#lista').scrollTop, window.scrollY];
+    const dia = estado.dia = { c, pagos: diasVistos.get(c.id) || null, error: '' };
+    limpiarBusqueda(); ponerFiltro('Todos'); verControles(); pintarDia(); alComienzo();
+    if (dia.pagos) return;
+    try {
+      dia.pagos = await api('cierre', { id: c.id });
+      diasVistos.set(c.id, dia.pagos);
+    } catch (err) {
+      dia.error = /desconocida/i.test(err.message) ? 'Falta actualizar el servidor de este negocio para ver los pagos de días cerrados.' : err.message;
+    }
+    if (estado.dia === dia) { verControles(); pintarDia(); alComienzo(); }
+  }
+  // En el celular la que baja es la página: al cambiar lo que hay en la lista queda más abajo, o vuelve a donde estaba
+  function alComienzo() {
+    $('#lista').scrollTop = 0;
+    const sobra = $('.lista-card').getBoundingClientRect().top - $('.topbar').offsetHeight - 8;
+    if (sobra < 0) window.scrollBy(0, sobra);
+  }
+  function cerrarDia() {
+    estado.dia = null; limpiarBusqueda(); ponerFiltro('Todos'); verControles();
+    dibujarHistorial(estado.hist || histPintado); $('#lista').scrollTop = volverA[0]; window.scrollTo(0, volverA[1]);
+    if (!estado.hist) pintarHistorial();
+  }
+  function pintarDia() {
+    const { c, pagos, error } = estado.dia, f = fecha(c.hasta), fuera = fecha(c.desde).toDateString() !== f.toDateString();
+    let html = `
+      <div class="dia-cab">
+        <button class="dia-volver" data-volver><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Historial</button>
+        <div class="dia-datos">
+          <div><strong>${fechaLarga(f)}</strong>${plural(+c.cantidad, 'pago', 'pagos')} · QR ${cop(c.qr)} · Nequi ${cop(c.nequi)}</div>
+          <b>${cop(c.total)}</b>
+        </div>
+        <button class="btn btn-claro" data-tiquete>Ver el tiquete</button>
+      </div>`;
+    if (error) html += `<div class="vacio"><b>No se pudieron cargar los pagos</b>${esc(error)}</div>`;
+    else if (!pagos) html += '<div class="vacio">Cargando los pagos…</div>';
+    else {
+      const lista = visibles(pagos), suma = pagos.reduce((t, p) => t + p.monto, 0);
+      if (pagos.length !== +c.cantidad || Math.round(suma) !== Math.round(c.total)) html += `<div class="dia-nota">El cierre quedó con ${plural(+c.cantidad, 'pago', 'pagos')} por ${cop(c.total)}, y en la hoja hay ${plural(pagos.length, 'pago', 'pagos')} por ${cop(suma)}.</div>`;
+      html += encontrados(lista);
+      let grupo = '';
+      lista.forEach(p => {
+        const g = diaLargo(fecha(p.fecha));
+        if (fuera && g !== grupo) { html += `<div class="grupo">${g}</div>`; grupo = g; } // solo si el cierre junta más de un día
+        html += filaPago(p, '', false);
+      });
+      if (!lista.length && pagos.length) html += `<div class="vacio"><b>${estado.busca ? `Ningún pago con “${esc(estado.busca)}”` : 'Nada con este filtro'}</b>Aquí solo se busca en este día.</div>`;
+    }
+    $('#lista').classList.add('dia');
+    $('#lista').innerHTML = html;
+  }
+  $('#lista').addEventListener('click', e => {
+    const fila = e.target.closest('[data-dia]');
+    if (fila) abrirDia(histPintado[+fila.dataset.dia]);
+    else if (e.target.closest('[data-volver]')) cerrarDia();
+    else if (e.target.closest('[data-tiquete]') && estado.dia) {
+      const { c, pagos } = estado.dia, n = m => pagos.filter(p => p.medio === m).length;
+      ponerTiquete(pagos && pagos.length === +c.cantidad ? { ...c, cantidades: { QR: n('QR'), Nequi: n('Nequi') } } : c);
+      abrirModal('#mCierre');
+    }
+  });
+  $('#lista').addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-dia]')) { e.preventDefault(); e.target.click(); }
+  });
+
   /* ---------- pestañas y filtros ---------- */
   if (window.matchMedia && matchMedia('(max-width: 680px)').matches) $('#inBuscar').placeholder = 'Buscar'; // en el celular no cabe completo
-  $('#inBuscar').addEventListener('input', e => { estado.busca = e.target.value.trim(); pintarPagos(); });
+  $('#inBuscar').addEventListener('input', e => { estado.busca = e.target.value.trim(); pintarLista(); });
   $('#inBuscar').addEventListener('keydown', e => {
-    if (e.key === 'Escape') { limpiarBusqueda(); pintarPagos(); }
+    if (e.key === 'Escape') { limpiarBusqueda(); pintarLista(); }
     if (e.key === 'Enter') e.target.blur(); // en el celular guarda el teclado
   });
-  $$('.tab').forEach(t => t.addEventListener('click', () => {
-    estado.vista = t.dataset.vista;
+  function verPestana(vista) {
+    if (estado.dia) ponerFiltro('Todos');
+    estado.vista = vista; estado.dia = null;
     limpiarBusqueda();
-    $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    $('#filtros').hidden = $('#cajaBuscar').hidden = estado.vista !== 'pagos';
+    $$('.tab').forEach(x => x.classList.toggle('on', x.dataset.vista === vista));
+    verControles();
+  }
+  $$('.tab').forEach(t => t.addEventListener('click', () => {
+    verPestana(t.dataset.vista);
     estado.vista === 'pagos' ? pintarPagos() : pintarHistorial();
   }));
-  $$('[data-filtro]').forEach(c => c.addEventListener('click', () => {
-    estado.filtro = c.dataset.filtro;
-    $$('[data-filtro]').forEach(x => x.classList.toggle('on', x === c));
-    pintarPagos();
-  }));
+  function ponerFiltro(f) { estado.filtro = f; $$('[data-filtro]').forEach(x => x.classList.toggle('on', x.dataset.filtro === f)); }
+  function pintarLista() { estado.dia ? pintarDia() : pintarPagos(); }
+  $$('[data-filtro]').forEach(c => c.addEventListener('click', () => { ponerFiltro(c.dataset.filtro); pintarLista(); }));
   $('#btnRefrescar').addEventListener('click', () => cargar(true));
 
   /* ---------- eliminar ---------- */
@@ -724,27 +826,32 @@
     }
     return null;
   }
-  function mostrarCierre(c) {
-      ultimoCierre = c; cierreDudoso = false; cambios++; estado.firma = null; estado.hist = null;
-      const f = fecha(c.cerrado), cuantos = m => c.cantidades ? ' · ' + plural(c.cantidades[m] || 0, 'pago', 'pagos') : '';
+  let enTiquete = null; // el que se ve en la ventana: el recién cerrado o uno viejo abierto desde el Historial
+  function ponerTiquete(c) {
+      enTiquete = c;
+      const f = fecha(c.cerrado || c.hasta), cuantos = m => c.cantidades ? ' · ' + plural(c.cantidades[m] || 0, 'pago', 'pagos') : '';
       $('#ticket').innerHTML = `
         <img class="solo-claro" src="assets/logo.webp" alt="${esc(CFG.negocio)}">
         <img class="solo-oscuro" src="assets/logo-blanco.webp" alt="${esc(CFG.negocio)}">
         <div class="check">${ICONOS.check}</div>
         <div class="t-titulo">Jornada cerrada</div>
-        <div class="t-fecha">${diaLargo(f)}, ${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}<br>Desde ${hora(fecha(c.desde))} hasta ${hora(fecha(c.hasta))}</div>
+        <div class="t-fecha">${fechaLarga(f)} · ${hora(f)}<br>Desde ${hora(fecha(c.desde))} hasta ${hora(fecha(c.hasta))}</div>
         <div class="filas">
           <div class="fila"><span>QR${cuantos('QR')}</span><b>${cop(c.qr)}</b></div>
           <div class="fila"><span>Nequi${cuantos('Nequi')}</span><b>${cop(c.nequi)}</b></div>
           <div class="fila total"><span>Total</span><span>${cop(c.total)}</span></div>
         </div>`;
       $('#cierreConfirmar').hidden = true; $('#cierreResultado').hidden = false;
+  }
+  function mostrarCierre(c) {
+      ultimoCierre = c; cierreDudoso = false; cambios++; estado.firma = null; estado.hist = null;
+      ponerTiquete(c);
       estado.conocidos = new Set(); limpiarBusqueda();
       cargar(false);
   }
   $('#btnWhatsApp').addEventListener('click', () => {
-    const c = ultimoCierre; if (!c) return;
-    const f = fecha(c.cerrado), n = m => c.cantidades ? ` (${c.cantidades[m] || 0})` : '';
+    const c = enTiquete; if (!c) return;
+    const f = fecha(c.cerrado || c.hasta), n = m => c.cantidades ? ` (${c.cantidades[m] || 0})` : '';
     const txt = `*Cierre ${CFG.negocio}*\n${f.getDate()} ${MESES[f.getMonth()]} ${f.getFullYear()} · ${hora(f)}\n\n` +
       `QR: ${cop(c.qr)}${n('QR')}\nNequi: ${cop(c.nequi)}${n('Nequi')}\n\n*Total: ${cop(c.total)}* · ${plural(c.cantidad, 'pago', 'pagos')}`;
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
