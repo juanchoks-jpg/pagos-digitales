@@ -319,7 +319,8 @@
         }
         if ((!r.sinCambios || otroDia) && estado.data && estado.vista === 'pagos') pintarPagos();
       }
-      document.body.classList.toggle('es-cajero', r.rol === 'cajero');
+      estado.cajero = r.rol === 'cajero'; // con la clave de cajero: sin borrar, sin sospechosos y sin días pasados
+      document.body.classList.toggle('es-cajero', estado.cajero);
       fallos = 0;
       if (estado.data) pintarRevisar();
       aviso('servidor', '');
@@ -473,7 +474,7 @@
   function pintarAvisos() {
     if (!avisosLista.length) { cerrarModales(); return; }
     $('#avisos').innerHTML = avisosLista.map(a => {
-      const [titulo, detalle] = explicar(a), f = fecha(a.fecha), sumable = a.monto > 0 && !a.otroDia;
+      const [titulo, detalle] = explicar(a), f = fecha(a.fecha), sumable = a.monto > 0 && !a.otroDia, ajeno = estado.cajero && /sospechoso/i.test(a.motivo);
       const extra = a.otroDia ? 'Ese día ya se cerró, así que no se puede sumar al total de hoy. Si la plata entró, anótalo aparte.'
         : !a.monto ? 'No se pudo leer el monto. Si la plata entró, regístrala a mano y después márcalo como visto.'
         : a.igual ? `Ojo: ya hay un pago de ${cop(a.monto)}, ${hora(fecha(a.igual.fecha))} (${a.igual.detalle || 'sin nombre'}). Si es el mismo, toca “No sumarlo”.` : '';
@@ -485,10 +486,10 @@
           <p>${detalle}</p>
           ${extra ? `<p class="aviso-ojo">${esc(extra)}</p>` : ''}
           <details><summary>Ver el texto del aviso</summary>${esc(a.texto)}</details>
-          <div class="aviso-botones">
+          ${ajeno ? '<p class="aviso-ojo">Solo el dueño puede resolver este aviso. Avísale antes de entregar.</p>' : `<div class="aviso-botones">
             ${sumable ? `<button class="btn btn-primario" data-resolver="${esc(a.id)}" data-sumar="1">Sí entró, sumarlo</button>` : ''}
             <button class="btn btn-claro" data-resolver="${esc(a.id)}">${sumable ? 'No sumarlo' : 'Marcar como visto'}</button>
-          </div>
+          </div>`}
         </article>`;
     }).join('');
   }
@@ -582,7 +583,7 @@
   let histPintado = [];
   function dibujarHistorial(h) {
       histPintado = h; $('#lista').classList.remove('dia');
-      if (!h.length) { $('#lista').innerHTML = '<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>Aún no hay cierres</b>Cuando cierres la primera jornada aparece aquí.</div>'; return; }
+      if (!h.length) { $('#lista').innerHTML = `<div class="vacio"><img src="assets/simbolo.webp" alt=""><b>${estado.cajero ? 'Hoy no se ha cerrado la jornada' : 'Aún no hay cierres'}</b>${estado.cajero ? 'Con la clave de cajero solo se ven los cierres de hoy.' : 'Cuando cierres la primera jornada aparece aquí.'}</div>`; return; }
       const hoy = new Date();
       const hace7 = new Date(); hace7.setDate(hoy.getDate() - 7);
       let semana = 0, mes = 0;
@@ -591,7 +592,7 @@
         if (f >= hace7) semana += +c.total;
         if (f.getMonth() === hoy.getMonth() && f.getFullYear() === hoy.getFullYear()) mes += +c.total;
       });
-      let html = `<div class="resumen-hist"><div><span>Últimos 7 días</span><b>${cop(semana)}</b></div><div><span>Este mes</span><b>${cop(mes)}</b></div></div>`;
+      let html = estado.cajero ? '<div class="grupo">Cierres de hoy</div>' : `<div class="resumen-hist"><div><span>Últimos 7 días</span><b>${cop(semana)}</b></div><div><span>Este mes</span><b>${cop(mes)}</b></div></div>`;
       h.forEach((c, i) => {
         const f = fecha(c.hasta);
         html += `
