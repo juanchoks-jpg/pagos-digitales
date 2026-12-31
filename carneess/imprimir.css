@@ -1,5 +1,6 @@
 /* Impresión del tiquete de cierre. Es el mismo archivo en todas las apps y solo se usa al imprimir.
-   - Siempre blanco y negro, con el logo incluido, para que salga nítido en impresoras térmicas.
+   - Lo normal es el tiquete en solo texto, que arma tiquete.js y sirve en todas las impresoras.
+   - Con impresora: 'logo' en config.js sale el tiquete con logo, siempre en blanco y negro.
    - Se acomoda al papel: tiquete de 80 mm, de 58 mm o una hoja normal. */
 @page { margin: 0; } /* sin la fecha y la dirección que pone el navegador */
 :root { color-scheme: light !important; }
@@ -8,6 +9,11 @@ body::before, body::after, body > *:not(#mCierre) { display: none !important; }
 
 /* La ventana del cierre deja de flotar: si flota, el navegador la repite en cada hoja */
 #mCierre { position: static !important; padding: 0 !important; background: none !important; animation: none !important; }
+/* Un desenfoque, filtro o transparencia aquí convierte el texto en imagen, y la impresora de "solo texto" saca el papel en blanco */
+html, body, #mCierre, #mCierre .hoja, #cierreResultado {
+  filter: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  opacity: 1 !important; mix-blend-mode: normal !important; mask: none !important;
+}
 #mCierre:not([hidden]) { display: block !important; }
 #mCierre .hoja {
   width: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0;
@@ -48,3 +54,14 @@ body::before, body::after, body > *:not(#mCierre) { display: none !important; }
 /* Hoja carta: el tiquete va pegado a la izquierda y cabe en 72 mm. Muchas impresoras de tiquetes dicen que su papel es
    carta; si se centra en la hoja, queda por fuera del rollo y sale en blanco. */
 @media (min-width: 120mm) { #ticket { max-width: 72mm; padding: 6mm 2mm 6mm 5mm !important; } }
+
+/* Tiquete en solo texto. La letra tiene que ser una de Windows: las de internet no salen en impresoras de "solo texto". */
+#ticketTexto {
+  margin: 0; padding: 3mm 0 0 5mm; white-space: pre; color: #000; background: none; border: 0;
+  font: 700 calc(65mm / (var(--letras, 40) * .601))/1.35 "Courier New", Courier, "Liberation Mono", monospace;
+}
+.tiquete-texto #ticket { display: none !important; }
+.tiquete-texto #ticketTexto { display: block !important; }
+@media (max-width: 76mm) { #ticketTexto { padding-left: 1mm; } }
+@media (max-width: 62mm) { #ticketTexto { padding-left: 5.5mm; font-size: calc(47mm / (var(--letras, 40) * .601)); } }
+@media (max-width: 52mm) { #ticketTexto { padding-left: .5mm; } }
