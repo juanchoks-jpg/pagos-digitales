@@ -16,7 +16,7 @@ body::before, body::after, body > *:not(#mCierre) { display: none !important; }
 #cierreConfirmar, .ticket-acciones, #mCierre .hoja::before, #mCierre .hoja::after, #ticket::before, #ticket::after { display: none !important; }
 
 #ticket {
-  position: static !important; width: auto !important; max-width: 80mm; margin: 0 auto !important; padding: 4mm 5mm 6mm !important; box-sizing: border-box;
+  position: static !important; width: auto !important; max-width: 80mm; margin: 0 !important; padding: 4mm 5mm 6mm !important; box-sizing: border-box;
   border: 0 !important; animation: none !important; break-inside: avoid; text-align: center;
 }
 #ticket, #ticket * {
@@ -45,4 +45,6 @@ body::before, body::after, body > *:not(#mCierre) { display: none !important; }
   #ticket .fila { font-size: 8.5pt; gap: 2mm; } #ticket .fila.total { font-size: 11pt; }
 }
 @media (max-width: 52mm) { #ticket { padding: 3mm .5mm 5mm !important; } }
-@media (min-width: 120mm) { #ticket { padding-top: 14mm !important; } }
+/* Hoja carta: el tiquete va pegado a la izquierda y cabe en 72 mm. Muchas impresoras de tiquetes dicen que su papel es
+   carta; si se centra en la hoja, queda por fuera del rollo y sale en blanco. */
+@media (min-width: 120mm) { #ticket { max-width: 72mm; padding: 6mm 2mm 6mm 5mm !important; } }
