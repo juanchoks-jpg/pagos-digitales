@@ -9,5 +9,4 @@ window.APP_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbwzECNimNA9m3K3V9wgZD0_Lq6jBmiH_g5H7hL6DwHDVIf7oaia6CdkZygYQRLxsBop6A/exec',
 
   refrescoSeg: 15,             // cada cuánto se actualiza sola
-  letrasPorRenglon: 48,        // ancho del tiquete impreso (probado en su impresora DigitalPOS el 31 dic 2026)
 };

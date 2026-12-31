@@ -5,12 +5,12 @@
 
    En config.js se puede cambiar, si hace falta:
      impresora: 'logo'     → imprime el tiquete con el logo (solo si la impresora recibe imágenes)
-     letrasPorRenglon: 32  → para rollo pequeño, de 58 mm (si no se pone, son 40, para rollo de 80 mm) */
+     letrasPorRenglon: 32  → para rollo pequeño, de 58 mm (si no se pone, son 48, para rollo de 80 mm) */
 (function () {
   'use strict';
   var CFG = window.APP_CONFIG || {};
   if (CFG.impresora === 'logo') return;
-  var ANCHO = Math.min(64, Math.max(24, parseInt(CFG.letrasPorRenglon, 10) || 40));
+  var ANCHO = Math.min(64, Math.max(24, parseInt(CFG.letrasPorRenglon, 10) || 48));
 
   // Sin tildes, puntos medios ni espacios raros: algunas impresoras los cambian por otros signos
   function limpio(t) {

@@ -58,10 +58,10 @@ html, body, #mCierre, #mCierre .hoja, #cierreResultado {
 /* Tiquete en solo texto. La letra tiene que ser una de Windows: las de internet no salen en impresoras de "solo texto". */
 #ticketTexto {
   margin: 0; padding: 3mm 0 0 5mm; white-space: pre; color: #000; background: none; border: 0;
-  font: 700 calc(65mm / (var(--letras, 40) * .601))/1.35 "Courier New", Courier, "Liberation Mono", monospace;
+  font: 700 calc(65mm / (var(--letras, 48) * .601))/1.35 "Courier New", Courier, "Liberation Mono", monospace;
 }
 .tiquete-texto #ticket { display: none !important; }
 .tiquete-texto #ticketTexto { display: block !important; }
 @media (max-width: 76mm) { #ticketTexto { padding-left: 1mm; } }
-@media (max-width: 62mm) { #ticketTexto { padding-left: 5.5mm; font-size: calc(47mm / (var(--letras, 40) * .601)); } }
+@media (max-width: 62mm) { #ticketTexto { padding-left: 5.5mm; font-size: calc(47mm / (var(--letras, 48) * .601)); } }
 @media (max-width: 52mm) { #ticketTexto { padding-left: .5mm; } }
