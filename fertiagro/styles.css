@@ -326,6 +326,21 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 .cierre-info strong { display: block; color: var(--texto); font-size: 15.5px; margin-bottom: 2px; }
 .cierre-info .badge { font-size: 13px; color: var(--suave); }
 .cierre-total { font-weight: 800; font-size: 18px; letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Cada día del historial se abre para ver sus pagos */
+.cierre-item[data-dia] { cursor: pointer; border-radius: 12px; }
+.cierre-item[data-dia]:focus-visible { outline: 3px solid var(--qr-texto); outline-offset: -3px; }
+.cierre-ir { flex: none; width: 18px; height: 18px; margin-left: -4px; fill: none; stroke: var(--suave); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .cierre-item[data-dia]:hover { background: var(--pasa); } #lista.dia .pago:hover .pago-monto { transform: none; } }
+.dia-cab { padding: 6px 10px 14px; border-bottom: 1px solid var(--borde); margin-bottom: 4px; }
+.dia-volver { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: -6px; padding: 0 12px 0 4px; border: 0; background: none; color: var(--qr-texto); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.dia-volver svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dia-datos { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin: 2px 0 12px; font-size: 14px; color: var(--suave); }
+.dia-datos strong { display: block; color: var(--texto); font-size: 18px; margin-bottom: 2px; }
+.dia-datos > b { color: var(--texto); font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dia-cab .btn { min-height: 44px; padding: 0 16px; font-size: 15px; }
+@media (max-width: 680px) { #lista.dia .pago { padding-right: 10px; } }
+#lista.dia { overflow-anchor: none; } /* si no, el celular salta hacia abajo cuando llegan los pagos */
+.dia-nota { margin: 10px 10px 4px; padding: 10px 14px; border-radius: 12px; background: var(--hundido); font-size: 14px; }
 
 /* Aviso de correos sin leer */
 .alerta {
