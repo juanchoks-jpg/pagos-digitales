@@ -187,6 +187,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid var(--qr-texto)
 #btnRefrescar svg { width: 20px; height: 20px; stroke-width: 2.4; }
 @media (hover: hover) { #btnRefrescar:hover { background: var(--nuevo); color: var(--monto); filter: brightness(1.07); } }
 @media (max-width: 600px) { #btnRefrescar { width: 36px; height: 36px; margin: auto 3px; } }
+@media (max-width: 359px) { #btnRefrescar { margin: auto 1px; } }
 .girando svg { animation: girar .8s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
 
