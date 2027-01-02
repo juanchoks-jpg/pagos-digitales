@@ -293,6 +293,16 @@
     if (estado.activa && !cargando && Date.now() - (estado.ultimoIntento || 0) > (SEG_OCULTA + 30) * 1000) cargar(false);
   }, 15000);
 
+  // El giro de ↻ nunca se corta a la mitad: cuando llega la respuesta termina la vuelta y da una última frenando.
+  let porFrenar = 0;
+  function girar(b) { clearTimeout(porFrenar); porFrenar = 0; b.classList.remove('frena'); b.classList.add('girando'); }
+  function frenar(b) {
+    if (!b.classList.contains('girando') || porFrenar) return;
+    porFrenar = setTimeout(() => { porFrenar = 0; b.classList.remove('girando', 'frena'); }, 2500); // por si la pestaña está escondida y no hay animación
+  }
+  $('#btnRefrescar').addEventListener('animationiteration', e => { if (porFrenar) e.currentTarget.classList.replace('girando', 'frena'); });
+  $('#btnRefrescar').addEventListener('animationend', e => { clearTimeout(porFrenar); porFrenar = 0; e.currentTarget.classList.remove('frena'); });
+
   // manual = el usuario tocó ↻ (muestra el giro). Siempre se le pide al servidor revisar el correo:
   // el servidor limita esas revisiones a una cada 15 s y responde "sin cambios" si no hay nada nuevo.
   let cargando = false, otraVez = false, fallos = 0;
@@ -300,10 +310,10 @@
     const b = $('#btnRefrescar');
     if (alVolverApp && Date.now() - (estado.ultimoIntento || 0) < 4000) return;
     // Si ya hay una consulta en camino, se repite apenas termine (no se lanzan dos a la vez)
-    if (cargando) { if (manual) b.classList.add('girando'); otraVez = true; return; }
+    if (cargando) { if (manual) girar(b); otraVez = true; return; }
     cargando = true; otraVez = false;
     estado.ultimoIntento = Date.now();
-    if (manual) b.classList.add('girando');
+    if (manual) girar(b);
     try {
       const antes = cambios, r = await apiJornada();
       if (antes !== cambios) otraVez = true; // mientras venía, aquí se borró o guardó algo: esta respuesta es de antes
@@ -336,7 +346,7 @@
       ponerEstado(navigator.onLine === false ? 'offline' : fallos >= 3 ? 'error' : 'reconectando');
     } finally {
       cargando = false;
-      b.classList.remove('girando');
+      frenar(b);
       programar(otraVez ? 0.3 : fallos ? Math.min(30, 5 * 2 ** (fallos - 1)) : (document.hidden ? SEG_OCULTA : SEG_VISIBLE));
     }
   }
